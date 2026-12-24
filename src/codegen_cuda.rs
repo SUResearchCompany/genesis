@@ -1016,6 +1016,8 @@ fn expr_uses_host_only(e: &TypedExpr) -> bool {
                             | BuiltinKind::StrToBytes
                             | BuiltinKind::FileReadBytes
                             | BuiltinKind::FileWriteBytes
+                            | BuiltinKind::FileSize
+                            | BuiltinKind::FileReadRange
                             | BuiltinKind::ArgCount
                             | BuiltinKind::ArgGet
                             | BuiltinKind::BytesNew
@@ -1042,6 +1044,9 @@ fn expr_uses_host_only(e: &TypedExpr) -> bool {
                             | BuiltinKind::UiWindowPresent
                             | BuiltinKind::UiWindowWidth
                             | BuiltinKind::UiWindowHeight
+                            | BuiltinKind::UiKeyChar
+                            | BuiltinKind::UiIcon
+                            | BuiltinKind::UiIconButton
                             | BuiltinKind::UiRenderBmp
                     )
                 )

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.4.1";
+const VERSION: &str = "0.4.2";
 
 fn print_usage() {
     println!(

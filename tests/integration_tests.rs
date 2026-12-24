@@ -1544,7 +1544,7 @@ fn test_v041_cli_version_and_help() {
         .expect("run genesis --version");
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("genesis 0.4.1"), "unexpected version: {}", stdout);
+    assert!(stdout.contains("genesis 0.4.2"), "unexpected version: {}", stdout);
 }
 
 #[test]
@@ -1674,6 +1674,252 @@ end
         inset_tl_inner,
         inset_br_inner
     );
+}
+
+#[test]
+fn test_v041_mono_property_and_ui_key_char_builtin() {
+    let src = r#"
+style CodeLine
+  font_size: 12
+  mono: true
+  color: #38BDF8
+end
+
+fn main()
+  ui_begin_frame(400.0, 200.0)
+  ui_text("kernel step_cayley()", CodeLine)
+  ui_end_frame()
+  let k = ui_key_char()
+  assert k == 0
+  println("MONO_KEY_OK boxes=", ui_box_count())
+end
+"#;
+    let (code, stdout, stderr) = run_genesis_source(src, true);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("MONO_KEY_OK boxes=2"), "stdout: {}", stdout);
+}
+
+#[test]
+fn test_v041_cosmic_sapphire_night_crystalline_lighting() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v041_cosmic_phys_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+style CosmicCanvas
+  layout: row
+  align: start
+  pad: 40 40
+  gap: 60
+  bg: #0D1528
+  elevation: flat
+  grow: 1
+end
+
+style CosmicTile
+  width: 120
+  height: 120
+  bg: #131E38
+  radius: 14
+  elevation: raised
+end
+
+fn main()
+  ui_begin_frame(300.0, 200.0)
+  ui_panel(CosmicCanvas) do
+    ui_panel(CosmicTile) do
+    end
+  end
+  ui_end_frame()
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("COSMIC_SAPPHIRE_OK")
+end
+"#,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, true);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("COSMIC_SAPPHIRE_OK"), "stdout: {}", stdout);
+    let bytes = fs::read(&tmp_bmp).expect("read cosmic bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    let w: usize = 300;
+    let h: usize = 200;
+    let stride = (w * 3 + 3) & !3;
+    let px_b = |x: usize, y: usize| -> i32 {
+        let row = h - 1 - y;
+        bytes[54 + row * stride + x * 3] as i32
+    };
+    let canvas_b = px_b(5, 5);
+    let halo_b = px_b(36, 100);
+    let shadow_b = px_b(165, 100);
+    assert!(halo_b >= canvas_b + 8, "expected plush sapphire halo blue {} >= canvas {} + 8", halo_b, canvas_b);
+    assert!(shadow_b < canvas_b, "expected deep midnight shadow blue {} < canvas {}", shadow_b, canvas_b);
+}
+
+#[test]
+fn test_v042_sdf_icons_soft_elevation_gradient_weights_and_alpha_hairlines() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v042_icons_grad_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+style Canvas
+  layout: row
+  align: center
+  justify: center
+  gap: 16
+  bg: #EEF4FC
+  bg2: #E4EEF9
+  grow: 1
+end
+
+style SoftCard
+  layout: row
+  align: center
+  gap: 10
+  pad: 12 16
+  bg: #F8FBFF
+  border: #0F172A14
+  radius: 12
+  elevation: soft
+end
+
+style SendCircle
+  width: 32
+  height: 32
+  bg: #2563EB
+  bg2: #7C3AED
+  color: #FFFFFF
+  radius: 16
+  elevation: lifted
+end
+
+style TitleMed
+  color: #0F172A
+  font_size: 14
+  weight: medium
+end
+
+fn main()
+  ui_begin_frame(320.0, 120.0)
+  ui_panel(Canvas) do
+    ui_panel(SoftCard) do
+      ui_icon("sparkle", 16.0, 0xFF2563EB)
+      ui_text("Geodesic", TitleMed)
+      let clicked = ui_icon_button("send", "arrow_up", 14.0, SendCircle)
+      assert not clicked
+    end
+  end
+  ui_end_frame()
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("V042_ICONS_OK boxes=", ui_box_count())
+end
+"#,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, true);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("V042_ICONS_OK"), "stdout: {}", stdout);
+    let bytes = fs::read(&tmp_bmp).expect("read v042 bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    assert_eq!(&bytes[0..2], b"BM");
+    assert_eq!(bytes.len(), 320 * 120 * 3 + 54);
+}
+
+#[test]
+fn test_v042_geodesic_polyhedron_icon_and_std_ui_tokens() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let tokens_path = manifest_dir.join("std/ui/tokens.gen");
+    let typed = genesis::check_file(&tokens_path).expect("std/ui/tokens.gen must pass genesis check");
+    assert!(typed.uses_ui, "std/ui/tokens.gen must enable ui");
+
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v042_geodesic_icon_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+style Canvas
+  layout: row
+  align: center
+  justify: center
+  bg: #F3F7FD
+  grow: 1
+end
+
+fn main()
+  ui_begin_frame(64.0, 64.0)
+  ui_panel(Canvas) do
+    ui_icon("geodesic", 32.0, 0xFF2563EB)
+  end
+  ui_end_frame()
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("GEODESIC_ICON_OK")
+end
+"#,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, true);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("GEODESIC_ICON_OK"), "stdout: {}", stdout);
+    let bytes = fs::read(&tmp_bmp).expect("read geodesic icon bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    // Verify center crystal core pixel at (32, 32) is royal sapphire (#2563EB -> B=235, G=99, R=37)
+    let w: usize = 64;
+    let h: usize = 64;
+    let stride = (w * 3 + 3) & !3;
+    let off = 54 + (h - 1 - 32) * stride + 32 * 3;
+    let b = bytes[off];
+    let r = bytes[off + 2];
+    assert!(b > 200 && r < 80, "expected sapphire core pixel in geodesic icon, got R={} B={}", r, b);
+}
+
+#[test]
+fn test_v042_streaming_64bit_file_size_and_range_io() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bin = std::env::temp_dir().join(format!(
+        "genesis_v042_stream_io_{}_{}.bin",
+        std::process::id(),
+        id
+    ));
+    let tmp_escaped = tmp_bin.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+fn main()
+  var data = Bytes.new(0)
+  for i in 0..64 do
+    data.push((i + 10) as u8)
+  end
+  let ok = file_write_bytes("{path}", data)
+  assert ok
+  let sz = file_size("{path}")
+  assert sz == 64
+  let slice = file_read_range("{path}", 16, 8)
+  assert slice.len == 8
+  assert slice[0] == 26 and slice[7] == 33
+  println("STREAM_IO_OK sz=", sz)
+end
+"#,
+        path = tmp_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, true);
+    let _ = fs::remove_file(&tmp_bin);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("STREAM_IO_OK sz=64"), "stdout: {}", stdout);
 }
 
 

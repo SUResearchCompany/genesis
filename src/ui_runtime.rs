@@ -32,16 +32,41 @@ pub const GEN_UI_RUNTIME_C: &str = r#"
 #define GEN_UI_ELEV_RAISED   1u
 #define GEN_UI_ELEV_LIFTED   2u
 #define GEN_UI_ELEV_INSET    3u
+#define GEN_UI_ELEV_SOFT     4u
 
 #define GEN_UI_NODE_PANEL    0u
 #define GEN_UI_NODE_TEXT     1u
 #define GEN_UI_NODE_BUTTON   2u
 #define GEN_UI_NODE_PROGRESS 3u
 #define GEN_UI_NODE_SPACER   4u
+#define GEN_UI_NODE_ICON     5u
+#define GEN_UI_NODE_ICON_BTN 6u
 
 #define GEN_DRAW_RECT        0u
 #define GEN_DRAW_PROGRESS    1u
 #define GEN_DRAW_TEXT        2u
+#define GEN_DRAW_ICON        3u
+
+#define GEN_ICON_NONE          0u
+#define GEN_ICON_SPARKLE       1u
+#define GEN_ICON_ARROW_UP      2u
+#define GEN_ICON_CHECK         3u
+#define GEN_ICON_CHECK_CIRCLE  4u
+#define GEN_ICON_DOT           5u
+#define GEN_ICON_SPINNER       6u
+#define GEN_ICON_PLUS          7u
+#define GEN_ICON_CHEVRON_DOWN  8u
+#define GEN_ICON_CHEVRON_RIGHT 9u
+#define GEN_ICON_FILE          10u
+#define GEN_ICON_EDIT          11u
+#define GEN_ICON_TERMINAL      12u
+#define GEN_ICON_DIFF          13u
+#define GEN_ICON_LAYERS        14u
+#define GEN_ICON_PAPERCLIP     15u
+#define GEN_ICON_SUN           16u
+#define GEN_ICON_MOON          17u
+#define GEN_ICON_SIDEBAR       18u
+#define GEN_ICON_GEODESIC      19u
 
 #define GEN_UI_MAX_NODES     16384
 #define GEN_UI_MAX_DRAWS     32768
@@ -54,7 +79,9 @@ typedef struct GenStyleProps {
     uint8_t align;
     uint8_t justify;
     uint8_t bold;
+    uint8_t mono;
     uint8_t elevation;
+    uint16_t font_weight;
     float gap;
     float pad_x;
     float pad_y;
@@ -62,6 +89,7 @@ typedef struct GenStyleProps {
     float height;
     float grow;
     uint32_t bg;
+    uint32_t bg2;
     uint32_t color;
     float border_width;
     uint32_t border_color;
@@ -80,6 +108,7 @@ typedef struct GenStyle {
 typedef struct GenUiNode {
     uint8_t kind;
     uint8_t state; /* 0=base, 1=hover, 2=active */
+    uint8_t icon_id;
     const GenStyle* style;
     int32_t parent;
     int32_t first_child;
@@ -87,8 +116,9 @@ typedef struct GenUiNode {
     int32_t next_sibling;
     int32_t child_count;
     float x, y, w, h;
-    float param_f;   /* progress value or spacer grow */
+    float param_f;   /* progress value, spacer grow, or icon size */
     uint32_t id_hash;
+    uint32_t icon_color;
     int32_t text_off;
     int32_t text_len;
 } GenUiNode;
@@ -96,14 +126,18 @@ typedef struct GenUiNode {
 typedef struct GenUiDrawCmd {
     uint8_t kind;
     uint8_t bold;
+    uint8_t mono;
     uint8_t centered;
     uint8_t elevation;
+    uint8_t icon_id;
+    uint16_t font_weight;
     float x, y, w, h;
     float radius;
     float border_width;
     float font_size;
     float progress_val;
     uint32_t bg;
+    uint32_t bg2;
     uint32_t color;
     uint32_t border_color;
     int32_t text_off;
@@ -134,6 +168,9 @@ typedef struct GenUiContext {
     float mouse_y;
     bool mouse_down;
     bool mouse_clicked;
+    int32_t key_queue[64];
+    int32_t key_head;
+    int32_t key_tail;
     double last_layout_us;
     /* Offscreen DIB / framebuffer */
     int32_t fb_w;
@@ -151,11 +188,35 @@ typedef struct GenUiContext {
 static GenUiContext _gen_ui;
 
 static const GenStyle _gen_ui_root_style = {
-    { GEN_UI_COL, GEN_UI_ALIGN_STRETCH, GEN_UI_JUST_START, 0u, GEN_UI_ELEV_FLAT, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0x00000000u, 0xFFF4F6FAu, 0.0f, 0u, 0.0f, 14.0f },
-    { GEN_UI_COL, GEN_UI_ALIGN_STRETCH, GEN_UI_JUST_START, 0u, GEN_UI_ELEV_FLAT, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0x00000000u, 0xFFF4F6FAu, 0.0f, 0u, 0.0f, 14.0f },
-    { GEN_UI_COL, GEN_UI_ALIGN_STRETCH, GEN_UI_JUST_START, 0u, GEN_UI_ELEV_FLAT, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0x00000000u, 0xFFF4F6FAu, 0.0f, 0u, 0.0f, 14.0f },
+    { GEN_UI_COL, GEN_UI_ALIGN_STRETCH, GEN_UI_JUST_START, 0u, 0u, GEN_UI_ELEV_FLAT, 400u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0x00000000u, 0x00000000u, 0xFFF4F6FAu, 0.0f, 0u, 0.0f, 14.0f },
+    { GEN_UI_COL, GEN_UI_ALIGN_STRETCH, GEN_UI_JUST_START, 0u, 0u, GEN_UI_ELEV_FLAT, 400u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0x00000000u, 0x00000000u, 0xFFF4F6FAu, 0.0f, 0u, 0.0f, 14.0f },
+    { GEN_UI_COL, GEN_UI_ALIGN_STRETCH, GEN_UI_JUST_START, 0u, 0u, GEN_UI_ELEV_FLAT, 400u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0x00000000u, 0x00000000u, 0xFFF4F6FAu, 0.0f, 0u, 0.0f, 14.0f },
     0u, 0u
 };
+
+static uint8_t gen_ui_icon_from_name(const char* name) {
+    if (!name) return GEN_ICON_NONE;
+    if (strcmp(name, "sparkle") == 0) return GEN_ICON_SPARKLE;
+    if (strcmp(name, "arrow_up") == 0) return GEN_ICON_ARROW_UP;
+    if (strcmp(name, "check") == 0) return GEN_ICON_CHECK;
+    if (strcmp(name, "check_circle") == 0) return GEN_ICON_CHECK_CIRCLE;
+    if (strcmp(name, "dot") == 0) return GEN_ICON_DOT;
+    if (strcmp(name, "spinner") == 0) return GEN_ICON_SPINNER;
+    if (strcmp(name, "plus") == 0) return GEN_ICON_PLUS;
+    if (strcmp(name, "chevron_down") == 0) return GEN_ICON_CHEVRON_DOWN;
+    if (strcmp(name, "chevron_right") == 0) return GEN_ICON_CHEVRON_RIGHT;
+    if (strcmp(name, "file") == 0) return GEN_ICON_FILE;
+    if (strcmp(name, "edit") == 0) return GEN_ICON_EDIT;
+    if (strcmp(name, "terminal") == 0) return GEN_ICON_TERMINAL;
+    if (strcmp(name, "diff") == 0) return GEN_ICON_DIFF;
+    if (strcmp(name, "layers") == 0) return GEN_ICON_LAYERS;
+    if (strcmp(name, "paperclip") == 0) return GEN_ICON_PAPERCLIP;
+    if (strcmp(name, "sun") == 0) return GEN_ICON_SUN;
+    if (strcmp(name, "moon") == 0) return GEN_ICON_MOON;
+    if (strcmp(name, "sidebar") == 0) return GEN_ICON_SIDEBAR;
+    if (strcmp(name, "geodesic") == 0) return GEN_ICON_GEODESIC;
+    return GEN_ICON_DOT;
+}
 
 static void gen_ui_ensure_init(void) {
     if (_gen_ui.initialized) return;
@@ -202,21 +263,29 @@ static int32_t gen_ui_copy_text(const char* s, int32_t* out_len) {
     return off;
 }
 
-static float gen_ui_measure_text_w(const char* s, int32_t len, float font_size, uint8_t bold) {
+static float gen_ui_measure_text_w(const char* s, int32_t len, float font_size, uint16_t weight, uint8_t mono) {
     if (!s || len <= 0) return 0.0f;
+    if (mono) {
+        int32_t glyphs = 0;
+        for (int32_t i = 0; i < len; ++i) {
+            uint8_t b = (uint8_t)s[i];
+            if ((b & 0xC0u) != 0x80u) glyphs += 1;
+        }
+        return (float)glyphs * (font_size * 0.62f) + 2.0f;
+    }
     float w = 0.0f;
-    float scale = bold ? (font_size * 0.66f) : (font_size * 0.59f);
+    float mult = (weight >= 600u) ? 0.65f : ((weight >= 500u) ? 0.62f : 0.59f);
+    float scale = font_size * mult;
     for (int32_t i = 0; i < len; ++i) {
         uint8_t b = (uint8_t)s[i];
-        /* Skip UTF-8 continuation bytes so multi-byte glyphs count once */
         if ((b & 0xC0u) == 0x80u) continue;
         if (b >= 0xC0u) {
-            w += scale * 1.15f;
+            w += scale * 1.08f;
             continue;
         }
         char c = (char)b;
-        if (c == ' ' || c == '.' || c == ',' || c == ':' || c == ';' || c == '!' || c == 'i' || c == 'l' || c == 'I' || c == '|' || c == 't' || c == 'f' || c == 'r') {
-            w += scale * 0.62f;
+        if (c == ' ' || c == '.' || c == ',' || c == ':' || c == ';' || c == '!' || c == 'i' || c == 'l' || c == 'I' || c == '|' || c == 't' || c == 'f' || c == 'r' || c == '/') {
+            w += scale * 0.58f;
         } else if (c == 'm' || c == 'w' || c == 'M' || c == 'W' || c == '%') {
             w += scale * 1.38f;
         } else if (c >= 'A' && c <= 'Z') {
@@ -225,7 +294,7 @@ static float gen_ui_measure_text_w(const char* s, int32_t len, float font_size, 
             w += scale;
         }
     }
-    return w + 10.0f;
+    return w + 7.0f;
 }
 
 static int32_t gen_ui_add_node(uint8_t kind, const GenStyle* style) {
@@ -234,6 +303,7 @@ static int32_t gen_ui_add_node(uint8_t kind, const GenStyle* style) {
     GenUiNode* n = &_gen_ui.nodes[idx];
     n->kind = kind;
     n->state = 0u;
+    n->icon_id = 0u;
     n->style = style ? style : &_gen_ui_root_style;
     n->parent = _gen_ui.stack_top > 0 ? _gen_ui.stack[_gen_ui.stack_top - 1] : -1;
     n->first_child = -1;
@@ -243,6 +313,7 @@ static int32_t gen_ui_add_node(uint8_t kind, const GenStyle* style) {
     n->x = 0.0f; n->y = 0.0f; n->w = 0.0f; n->h = 0.0f;
     n->param_f = 0.0f;
     n->id_hash = 0u;
+    n->icon_color = 0u;
     n->text_off = 0;
     n->text_len = 0;
     if (n->parent >= 0) {
@@ -355,6 +426,30 @@ static void gen_ui_spacer(float grow) {
     }
 }
 
+static void gen_ui_icon(const char* name, float size_px, uint32_t argb_color) {
+    int32_t idx = gen_ui_add_node(GEN_UI_NODE_ICON, &_gen_ui_root_style);
+    if (idx >= 0) {
+        _gen_ui.nodes[idx].icon_id = gen_ui_icon_from_name(name);
+        _gen_ui.nodes[idx].param_f = size_px > 4.0f ? size_px : 14.0f;
+        _gen_ui.nodes[idx].icon_color = argb_color;
+    }
+}
+
+static bool gen_ui_icon_button(const char* id, const char* icon, float size_px, const GenStyle* style) {
+    int32_t idx = gen_ui_add_node(GEN_UI_NODE_ICON_BTN, style);
+    uint32_t h = gen_ui_hash_str(id);
+    bool hovered = gen_ui_hit_test(h, _gen_ui.mouse_x, _gen_ui.mouse_y);
+    bool active = hovered && _gen_ui.mouse_down;
+    bool clicked = hovered && _gen_ui.mouse_clicked;
+    if (idx >= 0) {
+        _gen_ui.nodes[idx].id_hash = h;
+        _gen_ui.nodes[idx].state = active ? 2u : (hovered ? 1u : 0u);
+        _gen_ui.nodes[idx].icon_id = gen_ui_icon_from_name(icon);
+        _gen_ui.nodes[idx].param_f = size_px > 4.0f ? size_px : 14.0f;
+    }
+    return clicked;
+}
+
 static void gen_ui_set_mouse(float mx, float my, bool down, bool clicked) {
     gen_ui_ensure_init();
     _gen_ui.mouse_x = mx;
@@ -378,9 +473,16 @@ static void gen_ui_end_frame(void) {
         } else if (n->kind == GEN_UI_NODE_PROGRESS) {
             n->w = p->width > 0.0f ? p->width : 120.0f;
             n->h = p->height > 0.0f ? p->height : 10.0f;
+        } else if (n->kind == GEN_UI_NODE_ICON) {
+            n->w = n->param_f;
+            n->h = n->param_f;
+        } else if (n->kind == GEN_UI_NODE_ICON_BTN) {
+            n->w = p->width > 0.0f ? p->width : (n->param_f + p->pad_x * 2.0f);
+            n->h = p->height > 0.0f ? p->height : (n->param_f + p->pad_y * 2.0f);
         } else if (n->kind == GEN_UI_NODE_TEXT || n->kind == GEN_UI_NODE_BUTTON) {
-            float tw = gen_ui_measure_text_w(_gen_ui.text_buf + n->text_off, n->text_len, p->font_size, p->bold);
-            float th = p->font_size * 1.38f;
+            uint16_t fw = p->font_weight ? p->font_weight : (p->bold ? 600u : 400u);
+            float tw = gen_ui_measure_text_w(_gen_ui.text_buf + n->text_off, n->text_len, p->font_size, fw, p->mono);
+            float th = p->font_size * 1.40f;
             n->w = p->width > 0.0f ? p->width : (tw + p->pad_x * 2.0f);
             n->h = p->height > 0.0f ? p->height : (th + p->pad_y * 2.0f);
         } else {
@@ -507,22 +609,39 @@ static void gen_ui_end_frame(void) {
     for (int32_t i = 0; i < count; ++i) {
         const GenUiNode* n = &nodes[i];
         const GenStyleProps* p = gen_ui_node_props(n);
-        if (n->kind == GEN_UI_NODE_BUTTON) {
+        if (n->kind == GEN_UI_NODE_BUTTON || n->kind == GEN_UI_NODE_ICON_BTN) {
             gen_ui_hit_put(n->id_hash, n->x, n->y, n->w, n->h);
         }
         if (n->kind == GEN_UI_NODE_SPACER) continue;
+
+        if (n->kind == GEN_UI_NODE_ICON) {
+            if (_gen_ui.draw_count < GEN_UI_MAX_DRAWS) {
+                GenUiDrawCmd* cmd = &_gen_ui.draws[_gen_ui.draw_count++];
+                cmd->kind = GEN_DRAW_ICON;
+                cmd->bold = 0u; cmd->mono = 0u; cmd->centered = 1u; cmd->elevation = 0u;
+                cmd->icon_id = n->icon_id; cmd->font_weight = 400u;
+                cmd->x = n->x; cmd->y = n->y; cmd->w = n->w; cmd->h = n->h;
+                cmd->radius = 0.0f; cmd->border_width = 0.0f; cmd->font_size = n->param_f;
+                cmd->progress_val = 0.0f;
+                cmd->bg = 0u; cmd->bg2 = 0u; cmd->color = n->icon_color; cmd->border_color = 0u;
+                cmd->text_off = 0; cmd->text_len = 0;
+            }
+            continue;
+        }
 
         if (n->kind == GEN_UI_NODE_PROGRESS) {
             if (_gen_ui.draw_count < GEN_UI_MAX_DRAWS) {
                 GenUiDrawCmd* cmd = &_gen_ui.draws[_gen_ui.draw_count++];
                 cmd->kind = GEN_DRAW_PROGRESS;
-                cmd->bold = 0u; cmd->centered = 0u; cmd->elevation = p->elevation;
+                cmd->bold = 0u; cmd->mono = 0u; cmd->centered = 0u; cmd->elevation = p->elevation;
+                cmd->icon_id = 0u; cmd->font_weight = 400u;
                 cmd->x = n->x; cmd->y = n->y; cmd->w = n->w; cmd->h = n->h;
                 cmd->radius = p->radius;
                 cmd->border_width = p->border_width;
                 cmd->font_size = p->font_size;
                 cmd->progress_val = n->param_f;
                 cmd->bg = p->bg;
+                cmd->bg2 = p->bg2;
                 cmd->color = p->color;
                 cmd->border_color = p->border_color;
                 cmd->text_off = 0; cmd->text_len = 0;
@@ -534,17 +653,38 @@ static void gen_ui_end_frame(void) {
             if (_gen_ui.draw_count < GEN_UI_MAX_DRAWS) {
                 GenUiDrawCmd* cmd = &_gen_ui.draws[_gen_ui.draw_count++];
                 cmd->kind = GEN_DRAW_RECT;
-                cmd->bold = 0u; cmd->centered = 0u; cmd->elevation = p->elevation;
+                cmd->bold = 0u; cmd->mono = 0u; cmd->centered = 0u; cmd->elevation = p->elevation;
+                cmd->icon_id = 0u; cmd->font_weight = 400u;
                 cmd->x = n->x; cmd->y = n->y; cmd->w = n->w; cmd->h = n->h;
                 cmd->radius = p->radius;
                 cmd->border_width = p->border_width;
                 cmd->font_size = p->font_size;
                 cmd->progress_val = 0.0f;
                 cmd->bg = p->bg;
+                cmd->bg2 = p->bg2;
                 cmd->color = p->color;
                 cmd->border_color = p->border_color;
                 cmd->text_off = 0; cmd->text_len = 0;
             }
+        }
+
+        if (n->kind == GEN_UI_NODE_ICON_BTN) {
+            if (_gen_ui.draw_count < GEN_UI_MAX_DRAWS) {
+                float press_off = (n->state == 2u && p->elevation == GEN_UI_ELEV_INSET) ? 1.0f : 0.0f;
+                float isz = n->param_f;
+                GenUiDrawCmd* cmd = &_gen_ui.draws[_gen_ui.draw_count++];
+                cmd->kind = GEN_DRAW_ICON;
+                cmd->bold = 0u; cmd->mono = 0u; cmd->centered = 1u; cmd->elevation = 0u;
+                cmd->icon_id = n->icon_id; cmd->font_weight = 400u;
+                cmd->x = n->x + (n->w - isz) * 0.5f + press_off;
+                cmd->y = n->y + (n->h - isz) * 0.5f + press_off;
+                cmd->w = isz; cmd->h = isz;
+                cmd->radius = 0.0f; cmd->border_width = 0.0f; cmd->font_size = isz;
+                cmd->progress_val = 0.0f;
+                cmd->bg = 0u; cmd->bg2 = 0u; cmd->color = p->color; cmd->border_color = 0u;
+                cmd->text_off = 0; cmd->text_len = 0;
+            }
+            continue;
         }
 
         if ((n->kind == GEN_UI_NODE_TEXT || n->kind == GEN_UI_NODE_BUTTON) && n->text_len > 0) {
@@ -553,8 +693,11 @@ static void gen_ui_end_frame(void) {
                 GenUiDrawCmd* cmd = &_gen_ui.draws[_gen_ui.draw_count++];
                 cmd->kind = GEN_DRAW_TEXT;
                 cmd->bold = p->bold;
+                cmd->mono = p->mono;
                 cmd->centered = (p->justify == GEN_UI_JUST_CENTER) ? 1u : 0u;
                 cmd->elevation = 0u;
+                cmd->icon_id = 0u;
+                cmd->font_weight = p->font_weight ? p->font_weight : (p->bold ? 600u : 400u);
                 cmd->x = n->x + p->pad_x + press_off;
                 cmd->y = n->y + p->pad_y + press_off;
                 cmd->w = n->w - p->pad_x * 2.0f;
@@ -564,6 +707,7 @@ static void gen_ui_end_frame(void) {
                 cmd->font_size = p->font_size;
                 cmd->progress_val = 0.0f;
                 cmd->bg = 0u;
+                cmd->bg2 = 0u;
                 cmd->color = p->color;
                 cmd->border_color = 0u;
                 cmd->text_off = n->text_off;
@@ -662,10 +806,32 @@ GEN_INLINE float gen_ui_edge_light_dot(float px, float py, float cx, float cy, f
     return -(nx + ny) * 0.70710678f;
 }
 
+GEN_INLINE uint32_t gen_ui_mul_rgb(uint32_t col, float mr, float mg, float mb) {
+    int32_t a = (int32_t)((col >> 24u) & 0xFFu);
+    int32_t r = (int32_t)((float)((col >> 16u) & 0xFFu) * mr + 0.5f);
+    int32_t g = (int32_t)((float)((col >> 8u) & 0xFFu) * mg + 0.5f);
+    int32_t b = (int32_t)((float)(col & 0xFFu) * mb + 0.5f);
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (b < 0) b = 0; else if (b > 255) b = 255;
+    return ((uint32_t)a << 24u) | ((uint32_t)r << 16u) | ((uint32_t)g << 8u) | (uint32_t)b;
+}
+
+GEN_INLINE uint32_t gen_ui_lerp_rgb(uint32_t c0, uint32_t c1, float t) {
+    if (t <= 0.0f) return c0;
+    if (t >= 1.0f) return c1;
+    float inv = 1.0f - t;
+    uint32_t a = (uint32_t)((float)((c0 >> 24u) & 0xFFu) * inv + (float)((c1 >> 24u) & 0xFFu) * t + 0.5f);
+    uint32_t r = (uint32_t)((float)((c0 >> 16u) & 0xFFu) * inv + (float)((c1 >> 16u) & 0xFFu) * t + 0.5f);
+    uint32_t g = (uint32_t)((float)((c0 >> 8u) & 0xFFu) * inv + (float)((c1 >> 8u) & 0xFFu) * t + 0.5f);
+    uint32_t b = (uint32_t)((float)(c0 & 0xFFu) * inv + (float)(c1 & 0xFFu) * t + 0.5f);
+    return (a << 24u) | (r << 16u) | (g << 8u) | b;
+}
+
 static void gen_ui_raster_rounded_rect(
     uint32_t* pixels, int32_t fbw, int32_t fbh,
     float x, float y, float w, float h,
-    float radius, uint32_t bg, float bw, uint32_t bcol
+    float radius, uint32_t bg, uint32_t bg2, float bw, uint32_t bcol
 ) {
     if (w <= 0.5f || h <= 0.5f) return;
     float max_r = (w < h ? w : h) * 0.5f;
@@ -687,7 +853,8 @@ static void gen_ui_raster_rounded_rect(
     float hx = w * 0.5f - radius;
     float hy = h * 0.5f - radius;
     bool has_bg = (bg & 0xFF000000u) != 0u;
-    bool opaque_bg = ((bg >> 24u) & 0xFFu) == 0xFFu;
+    bool has_grad = has_bg && ((bg2 & 0xFF000000u) != 0u) && (bg2 != bg);
+    bool opaque_bg = ((bg >> 24u) & 0xFFu) == 0xFFu && !has_grad;
     bool has_border = bw > 0.0f && (bcol & 0xFF000000u) != 0u;
     int32_t pad_in = (int32_t)ceilf(radius + bw) + 2;
     int32_t ix0 = x0 + pad_in;
@@ -699,11 +866,15 @@ static void gen_ui_raster_rounded_rect(
     if (iy0 < y0) iy0 = y0;
     if (iy1 > y1) iy1 = y1;
     uint32_t solid_bg = 0xFF000000u | (bg & 0x00FFFFFFu);
+    float inv_w = 1.0f / (w > 1.0f ? w : 1.0f);
+    float inv_h = 1.0f / (h > 1.0f ? h : 1.0f);
 
     for (int32_t py = y0; py < y1; ++py) {
         uint32_t* row = pixels + (size_t)py * (size_t)fbw;
         bool in_mid_y = (py >= iy0 && py < iy1);
-        float dy_c = fabsf((float)py + 0.5f - cy) - hy;
+        float fy = (float)py + 0.5f;
+        float ty = (fy - y) * inv_h;
+        float dy_c = fabsf(fy - cy) - hy;
         float qy_pos = dy_c > 0.0f ? dy_c : 0.0f;
 
         for (int32_t px = x0; px < x1; ++px) {
@@ -712,7 +883,8 @@ static void gen_ui_raster_rounded_rect(
                 px = ix1 - 1;
                 continue;
             }
-            float dx_c = fabsf((float)px + 0.5f - cx) - hx;
+            float fx = (float)px + 0.5f;
+            float dx_c = fabsf(fx - cx) - hx;
             float qx_pos = dx_c > 0.0f ? dx_c : 0.0f;
             float out_d = sqrtf(qx_pos * qx_pos + qy_pos * qy_pos);
             float max_q = dx_c > dy_c ? dx_c : dy_c;
@@ -724,54 +896,247 @@ static void gen_ui_raster_rounded_rect(
             if (outer_cov > 1.0f) outer_cov = 1.0f;
 
             uint32_t cur = row[px];
+            uint32_t fill_c = bg;
+            if (has_grad) {
+                float tx = (fx - x) * inv_w;
+                fill_c = gen_ui_lerp_rgb(bg, bg2, (tx + ty) * 0.5f);
+            }
+            if (has_bg) {
+                cur = gen_ui_blend_px(cur, fill_c, outer_cov);
+            }
             if (has_border) {
                 float inner_cov = 0.5f - (dist + bw);
                 if (inner_cov < 0.0f) inner_cov = 0.0f;
                 if (inner_cov > 1.0f) inner_cov = 1.0f;
-                if (has_bg && inner_cov > 0.0f) {
-                    cur = gen_ui_blend_px(cur, bg, inner_cov);
-                }
                 float ring_cov = outer_cov - inner_cov;
                 if (ring_cov > 0.0f) {
                     cur = gen_ui_blend_px(cur, bcol, ring_cov);
                 }
-                row[px] = cur;
-            } else if (has_bg) {
-                row[px] = gen_ui_blend_px(cur, bg, outer_cov);
+            }
+            row[px] = cur;
+        }
+    }
+}
+
+/* ---- Subpixel Anti-Aliased 2D SDF Vector Icon Rasterizer (Zero Alloc, Zero Assets!) ---- */
+GEN_INLINE float gen_ui_sdf_seg(float px, float py, float ax, float ay, float bx, float by) {
+    float pax = px - ax, pay = py - ay;
+    float bax = bx - ax, bay = by - ay;
+    float den = bax * bax + bay * bay;
+    float h = den > 1e-6f ? (pax * bax + pay * bay) / den : 0.0f;
+    if (h < 0.0f) h = 0.0f;
+    if (h > 1.0f) h = 1.0f;
+    float dx = pax - bax * h;
+    float dy = pay - bay * h;
+    return sqrtf(dx * dx + dy * dy);
+}
+
+GEN_INLINE float gen_ui_minf(float a, float b) { return a < b ? a : b; }
+GEN_INLINE float gen_ui_maxf(float a, float b) { return a > b ? a : b; }
+
+static void gen_ui_raster_icon(
+    uint32_t* pixels, int32_t fbw, int32_t fbh,
+    float x, float y, float sz, uint8_t icon_id, uint32_t col
+) {
+    if (icon_id == GEN_ICON_NONE || sz <= 3.0f || (col & 0xFF000000u) == 0u) return;
+    int32_t x0 = (int32_t)floorf(x - 1.5f);
+    int32_t y0 = (int32_t)floorf(y - 1.5f);
+    int32_t x1 = (int32_t)ceilf(x + sz + 1.5f);
+    int32_t y1 = (int32_t)ceilf(y + sz + 1.5f);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
+    if (x1 > fbw) x1 = fbw; if (y1 > fbh) y1 = fbh;
+    if (x0 >= x1 || y0 >= y1) return;
+
+    float inv_sz = 1.0f / sz;
+    float sw = (sz <= 14.0f ? 1.35f : 1.55f) * 0.5f;
+
+    for (int32_t py = y0; py < y1; ++py) {
+        uint32_t* row = pixels + (size_t)py * (size_t)fbw;
+        float v = ((float)py + 0.5f - y) * inv_sz;
+        for (int32_t px = x0; px < x1; ++px) {
+            float u = ((float)px + 0.5f - x) * inv_sz;
+            float d = 1e6f; /* signed distance in pixels (<=0 inside stroke/fill) */
+
+            if (icon_id == GEN_ICON_SPARKLE) {
+                /* 4-point crystalline faceted diamond star + small crisp companion star */
+                float ax = fabsf(u - 0.46f);
+                float ay = fabsf(v - 0.50f);
+                float cd = sqrtf((ax - 0.42f) * (ax - 0.42f) + (ay - 0.42f) * (ay - 0.42f));
+                float star_in = gen_ui_maxf(gen_ui_maxf(ax, ay) - 0.42f, 0.34f - cd);
+                /* Small companion diamond star top-right */
+                float bx = fabsf(u - 0.84f);
+                float by = fabsf(v - 0.22f);
+                float tiny = (bx + by) - 0.13f;
+                d = gen_ui_minf(star_in, tiny) * sz;
+            } else if (icon_id == GEN_ICON_ARROW_UP) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.50f, 0.80f, 0.50f, 0.22f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.26f, 0.46f, 0.50f, 0.22f);
+                float s3 = gen_ui_sdf_seg(u, v, 0.74f, 0.46f, 0.50f, 0.22f);
+                d = gen_ui_minf(s1, gen_ui_minf(s2, s3)) * sz - (sw * 1.15f);
+            } else if (icon_id == GEN_ICON_CHECK) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.18f, 0.53f, 0.41f, 0.76f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.41f, 0.76f, 0.83f, 0.28f);
+                d = gen_ui_minf(s1, s2) * sz - (sw * 1.05f);
+            } else if (icon_id == GEN_ICON_CHECK_CIRCLE) {
+                float dx = u - 0.50f, dy = v - 0.50f;
+                float ring = fabsf(sqrtf(dx * dx + dy * dy) - 0.41f) * sz - sw;
+                float s1 = gen_ui_sdf_seg(u, v, 0.31f, 0.51f, 0.45f, 0.65f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.45f, 0.65f, 0.71f, 0.36f);
+                float chk = gen_ui_minf(s1, s2) * sz - sw;
+                d = gen_ui_minf(ring, chk);
+            } else if (icon_id == GEN_ICON_DOT) {
+                float dx = u - 0.50f, dy = v - 0.50f;
+                d = (sqrtf(dx * dx + dy * dy) - 0.28f) * sz;
+            } else if (icon_id == GEN_ICON_SPINNER) {
+                float dx = u - 0.50f, dy = v - 0.50f;
+                float r = sqrtf(dx * dx + dy * dy);
+                float ring = fabsf(r - 0.38f) * sz - sw;
+                /* Cut top-right quadrant cleanly for 270-deg open spinner arc */
+                if (dx > 0.06f && dy < -0.06f) ring = 1e6f;
+                float cap = (sqrtf((u - 0.50f) * (u - 0.50f) + (v - 0.12f) * (v - 0.12f)) - 0.08f) * sz;
+                d = gen_ui_minf(ring, cap);
+            } else if (icon_id == GEN_ICON_PLUS) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.50f, 0.20f, 0.50f, 0.80f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.20f, 0.50f, 0.80f, 0.50f);
+                d = gen_ui_minf(s1, s2) * sz - sw;
+            } else if (icon_id == GEN_ICON_CHEVRON_DOWN) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.24f, 0.38f, 0.50f, 0.64f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.50f, 0.64f, 0.76f, 0.38f);
+                d = gen_ui_minf(s1, s2) * sz - sw;
+            } else if (icon_id == GEN_ICON_CHEVRON_RIGHT) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.38f, 0.24f, 0.64f, 0.50f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.64f, 0.50f, 0.38f, 0.76f);
+                d = gen_ui_minf(s1, s2) * sz - sw;
+            } else if (icon_id == GEN_ICON_FILE) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.22f, 0.14f, 0.58f, 0.14f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.58f, 0.14f, 0.78f, 0.34f);
+                float s3 = gen_ui_sdf_seg(u, v, 0.78f, 0.34f, 0.78f, 0.86f);
+                float s4 = gen_ui_sdf_seg(u, v, 0.78f, 0.86f, 0.22f, 0.86f);
+                float s5 = gen_ui_sdf_seg(u, v, 0.22f, 0.86f, 0.22f, 0.14f);
+                float s6 = gen_ui_sdf_seg(u, v, 0.58f, 0.14f, 0.58f, 0.34f);
+                float s7 = gen_ui_sdf_seg(u, v, 0.58f, 0.34f, 0.78f, 0.34f);
+                float m = gen_ui_minf(gen_ui_minf(s1, s2), gen_ui_minf(s3, s4));
+                m = gen_ui_minf(m, gen_ui_minf(s5, gen_ui_minf(s6, s7)));
+                d = m * sz - sw;
+            } else if (icon_id == GEN_ICON_EDIT) {
+                float s1 = gen_ui_sdf_seg(u, v, 0.20f, 0.80f, 0.72f, 0.28f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.62f, 0.18f, 0.82f, 0.38f);
+                float s3 = gen_ui_sdf_seg(u, v, 0.18f, 0.82f, 0.36f, 0.80f);
+                float s4 = gen_ui_sdf_seg(u, v, 0.18f, 0.82f, 0.20f, 0.64f);
+                d = gen_ui_minf(gen_ui_minf(s1, s2), gen_ui_minf(s3, s4)) * sz - sw;
+            } else if (icon_id == GEN_ICON_TERMINAL) {
+                float box = fabsf(gen_ui_sdf_rrect(u * sz, v * sz, 0.5f * sz, 0.5f * sz, 0.32f * sz, 0.26f * sz, 0.12f * sz)) - sw;
+                float p1 = gen_ui_sdf_seg(u, v, 0.28f, 0.38f, 0.44f, 0.50f);
+                float p2 = gen_ui_sdf_seg(u, v, 0.44f, 0.50f, 0.28f, 0.62f);
+                float p3 = gen_ui_sdf_seg(u, v, 0.52f, 0.62f, 0.72f, 0.62f);
+                float inner = gen_ui_minf(p1, gen_ui_minf(p2, p3)) * sz - sw;
+                d = gen_ui_minf(box, inner);
+            } else if (icon_id == GEN_ICON_DIFF) {
+                float p1 = gen_ui_sdf_seg(u, v, 0.50f, 0.18f, 0.50f, 0.54f);
+                float p2 = gen_ui_sdf_seg(u, v, 0.30f, 0.36f, 0.70f, 0.36f);
+                float p3 = gen_ui_sdf_seg(u, v, 0.30f, 0.76f, 0.70f, 0.76f);
+                d = gen_ui_minf(p1, gen_ui_minf(p2, p3)) * sz - sw;
+            } else if (icon_id == GEN_ICON_LAYERS) {
+                float a1 = gen_ui_sdf_seg(u, v, 0.50f, 0.16f, 0.84f, 0.36f);
+                float a2 = gen_ui_sdf_seg(u, v, 0.84f, 0.36f, 0.50f, 0.56f);
+                float a3 = gen_ui_sdf_seg(u, v, 0.50f, 0.56f, 0.16f, 0.36f);
+                float a4 = gen_ui_sdf_seg(u, v, 0.16f, 0.36f, 0.50f, 0.16f);
+                float b1 = gen_ui_sdf_seg(u, v, 0.16f, 0.60f, 0.50f, 0.80f);
+                float b2 = gen_ui_sdf_seg(u, v, 0.50f, 0.80f, 0.84f, 0.60f);
+                float m = gen_ui_minf(gen_ui_minf(a1, a2), gen_ui_minf(a3, a4));
+                d = gen_ui_minf(m, gen_ui_minf(b1, b2)) * sz - sw;
+            } else if (icon_id == GEN_ICON_PAPERCLIP) {
+                /* Crisp vertical rounded paperclip with outer & inner U-loops */
+                float l1 = gen_ui_sdf_seg(u, v, 0.34f, 0.28f, 0.34f, 0.68f);
+                float l2 = gen_ui_sdf_seg(u, v, 0.66f, 0.24f, 0.66f, 0.68f);
+                float l3 = gen_ui_sdf_seg(u, v, 0.46f, 0.30f, 0.46f, 0.62f);
+                float l4 = gen_ui_sdf_seg(u, v, 0.56f, 0.30f, 0.56f, 0.60f);
+                /* Bottom outer U-arc centered at (0.50, 0.68) r=0.16 */
+                float b_arc = 1e6f;
+                if (v >= 0.68f) {
+                    float dx = u - 0.50f, dy = v - 0.68f;
+                    b_arc = fabsf(sqrtf(dx * dx + dy * dy) - 0.16f);
+                }
+                /* Top outer hook arc centered at (0.50, 0.26) r=0.16 (right-to-top) */
+                float t_arc = 1e6f;
+                if (v <= 0.26f) {
+                    float dx = u - 0.50f, dy = v - 0.26f;
+                    t_arc = fabsf(sqrtf(dx * dx + dy * dy) - 0.16f);
+                }
+                /* Inner bottom curve centered at (0.51, 0.60) r=0.05 */
+                float i_arc = 1e6f;
+                if (v >= 0.60f) {
+                    float dx = u - 0.51f, dy = v - 0.60f;
+                    i_arc = fabsf(sqrtf(dx * dx + dy * dy) - 0.05f);
+                }
+                float m = gen_ui_minf(gen_ui_minf(l1, l2), gen_ui_minf(l3, l4));
+                m = gen_ui_minf(m, gen_ui_minf(b_arc, gen_ui_minf(t_arc, i_arc)));
+                d = m * sz - sw;
+            } else if (icon_id == GEN_ICON_SUN) {
+                float dx = u - 0.50f, dy = v - 0.50f;
+                float c = fabsf(sqrtf(dx * dx + dy * dy) - 0.20f) * sz - sw;
+                float r1 = gen_ui_sdf_seg(u, v, 0.50f, 0.10f, 0.50f, 0.18f);
+                float r2 = gen_ui_sdf_seg(u, v, 0.50f, 0.82f, 0.50f, 0.90f);
+                float r3 = gen_ui_sdf_seg(u, v, 0.10f, 0.50f, 0.18f, 0.50f);
+                float r4 = gen_ui_sdf_seg(u, v, 0.82f, 0.50f, 0.90f, 0.50f);
+                float r5 = gen_ui_sdf_seg(u, v, 0.22f, 0.22f, 0.28f, 0.28f);
+                float r6 = gen_ui_sdf_seg(u, v, 0.72f, 0.72f, 0.78f, 0.78f);
+                float r7 = gen_ui_sdf_seg(u, v, 0.78f, 0.22f, 0.72f, 0.28f);
+                float r8 = gen_ui_sdf_seg(u, v, 0.28f, 0.72f, 0.22f, 0.78f);
+                float m1 = gen_ui_minf(gen_ui_minf(r1, r2), gen_ui_minf(r3, r4));
+                float m2 = gen_ui_minf(gen_ui_minf(r5, r6), gen_ui_minf(r7, r8));
+                d = gen_ui_minf(c, gen_ui_minf(m1, m2) * sz - sw);
+            } else if (icon_id == GEN_ICON_MOON) {
+                float c1 = (sqrtf((u - 0.52f) * (u - 0.52f) + (v - 0.52f) * (v - 0.52f)) - 0.34f);
+                float c2 = (sqrtf((u - 0.65f) * (u - 0.65f) + (v - 0.40f) * (v - 0.40f)) - 0.28f);
+                d = gen_ui_maxf(c1, -c2) * sz;
+            } else if (icon_id == GEN_ICON_SIDEBAR) {
+                float box = fabsf(gen_ui_sdf_rrect(u * sz, v * sz, 0.5f * sz, 0.5f * sz, 0.30f * sz, 0.26f * sz, 0.12f * sz)) - sw;
+                float div = gen_ui_sdf_seg(u, v, 0.64f, 0.18f, 0.64f, 0.82f) * sz - sw;
+                d = gen_ui_minf(box, div);
+            } else if (icon_id == GEN_ICON_GEODESIC) {
+                /* Original Geodesic Brand Mark: Faceted Hex-Crystal / Triangulated Icosahedron Polyhedron
+                   Outer regular hexagon + inner front geodesic triangle + 3 radial facet struts + center crystal node */
+                float e0 = gen_ui_sdf_seg(u, v, 0.500f, 0.090f, 0.855f, 0.295f);
+                float e1 = gen_ui_sdf_seg(u, v, 0.855f, 0.295f, 0.855f, 0.705f);
+                float e2 = gen_ui_sdf_seg(u, v, 0.855f, 0.705f, 0.500f, 0.910f);
+                float e3 = gen_ui_sdf_seg(u, v, 0.500f, 0.910f, 0.145f, 0.705f);
+                float e4 = gen_ui_sdf_seg(u, v, 0.145f, 0.705f, 0.145f, 0.295f);
+                float e5 = gen_ui_sdf_seg(u, v, 0.145f, 0.295f, 0.500f, 0.090f);
+                /* Inner triangulated crystal facet (equilateral triangle centered on polyhedron) */
+                float t0 = gen_ui_sdf_seg(u, v, 0.500f, 0.265f, 0.705f, 0.620f);
+                float t1 = gen_ui_sdf_seg(u, v, 0.705f, 0.620f, 0.295f, 0.620f);
+                float t2 = gen_ui_sdf_seg(u, v, 0.295f, 0.620f, 0.500f, 0.265f);
+                /* Symmetrical geodesic vertex struts connecting outer hex to inner facet */
+                float s0 = gen_ui_sdf_seg(u, v, 0.500f, 0.090f, 0.500f, 0.265f);
+                float s1 = gen_ui_sdf_seg(u, v, 0.855f, 0.705f, 0.705f, 0.620f);
+                float s2 = gen_ui_sdf_seg(u, v, 0.145f, 0.705f, 0.295f, 0.620f);
+                float m_hex = gen_ui_minf(gen_ui_minf(gen_ui_minf(e0, e1), gen_ui_minf(e2, e3)), gen_ui_minf(e4, e5));
+                float m_tri = gen_ui_minf(t0, gen_ui_minf(t1, t2));
+                float m_str = gen_ui_minf(s0, gen_ui_minf(s1, s2));
+                float wire = gen_ui_minf(m_hex, gen_ui_minf(m_tri, m_str)) * sz - (sw * 0.92f);
+                float cx_d = u - 0.500f, cy_d = v - 0.500f;
+                float core = (sqrtf(cx_d * cx_d + cy_d * cy_d) - 0.088f) * sz;
+                d = gen_ui_minf(wire, core);
+            }
+
+            float cov = 0.5f - d;
+            if (cov > 0.0f) {
+                if (cov > 1.0f) cov = 1.0f;
+                row[px] = gen_ui_blend_px(row[px], col, cov);
             }
         }
     }
 }
 
-GEN_INLINE uint32_t gen_ui_mul_rgb(uint32_t col, float mr, float mg, float mb) {
-    int32_t a = (int32_t)((col >> 24u) & 0xFFu);
-    int32_t r = (int32_t)((float)((col >> 16u) & 0xFFu) * mr + 0.5f);
-    int32_t g = (int32_t)((float)((col >> 8u) & 0xFFu) * mg + 0.5f);
-    int32_t b = (int32_t)((float)(col & 0xFFu) * mb + 0.5f);
-    if (r < 0) r = 0; else if (r > 255) r = 255;
-    if (g < 0) g = 0; else if (g > 255) g = 255;
-    if (b < 0) b = 0; else if (b > 255) b = 255;
-    return ((uint32_t)a << 24u) | ((uint32_t)r << 16u) | ((uint32_t)g << 8u) | (uint32_t)b;
-}
-
-GEN_INLINE uint32_t gen_ui_lerp_rgb(uint32_t c0, uint32_t c1, float t) {
-    if (t <= 0.0f) return c0;
-    if (t >= 1.0f) return c1;
-    float inv = 1.0f - t;
-    uint32_t r = (uint32_t)((float)((c0 >> 16u) & 0xFFu) * inv + (float)((c1 >> 16u) & 0xFFu) * t + 0.5f);
-    uint32_t g = (uint32_t)((float)((c0 >> 8u) & 0xFFu) * inv + (float)((c1 >> 8u) & 0xFFu) * t + 0.5f);
-    uint32_t b = (uint32_t)((float)(c0 & 0xFFu) * inv + (float)(c1 & 0xFFu) * t + 0.5f);
-    return 0xFF000000u | (r << 16u) | (g << 8u) | b;
-}
-
-/* Adaptive Light Crystalline / Dark Obsidian Neumorphic SDF Surface Rasterizer (raised | lifted | inset) */
+/* Adaptive Plush Crystalline Soft-Neumorphic / Dark Obsidian SDF Surface Rasterizer (flat | soft | raised | lifted | inset) */
 static void gen_ui_raster_neumorphic_rect(
     uint32_t* pixels, int32_t fbw, int32_t fbh,
     float x, float y, float w, float h,
-    float radius, uint32_t bg, float bw, uint32_t bcol, uint8_t elevation
+    float radius, uint32_t bg, uint32_t bg2, float bw, uint32_t bcol, uint8_t elevation
 ) {
     if (elevation == GEN_UI_ELEV_FLAT) {
-        gen_ui_raster_rounded_rect(pixels, fbw, fbh, x, y, w, h, radius, bg, bw, bcol);
+        gen_ui_raster_rounded_rect(pixels, fbw, fbh, x, y, w, h, radius, bg, bg2, bw, bcol);
         return;
     }
     if (w <= 0.5f || h <= 0.5f) return;
@@ -784,12 +1149,14 @@ static void gen_ui_raster_neumorphic_rect(
     float hx = w * 0.5f - radius;
     float hy = h * 0.5f - radius;
     bool has_bg = (bg & 0xFF000000u) != 0u;
+    bool has_grad = has_bg && ((bg2 & 0xFF000000u) != 0u) && (bg2 != bg);
     bool has_border = bw > 0.0f && (bcol & 0xFF000000u) != 0u;
     float inv_hw = 1.0f / (w * 0.5f + 1.0f);
     float inv_hh = 1.0f / (h * 0.5f + 1.0f);
+    float inv_w = 1.0f / (w > 1.0f ? w : 1.0f);
+    float inv_h = 1.0f / (h > 1.0f ? h : 1.0f);
 
-    /* Sample surrounding parent canvas luminance so shadows & highlights adapt seamlessly
-       between Light Crystalline Diamond (#E9F1FB) and Dark Obsidian/Sapphire canvases! */
+    /* Sample surrounding parent canvas luminance so shadows & highlights adapt seamlessly */
     int32_t sx = (int32_t)cx;
     int32_t sy = (int32_t)cy;
     if (sx < 0) sx = 0; else if (sx >= fbw) sx = fbw - 1;
@@ -803,6 +1170,9 @@ static void gen_ui_raster_neumorphic_rect(
     if (light_t < 0.0f) light_t = 0.0f;
     if (light_t > 1.0f) light_t = 1.0f;
     bool is_light_env = (light_t > 0.5f);
+    uint32_t env_ru = (env_col >> 16u) & 0xFFu;
+    uint32_t env_bu = env_col & 0xFFu;
+    bool is_cosmic_sapphire = (!is_light_env && env_bu > env_ru + 14u);
 
     uint32_t bg_r = (bg >> 16u) & 0xFFu;
     uint32_t bg_g = (bg >> 8u) & 0xFFu;
@@ -826,28 +1196,34 @@ static void gen_ui_raster_neumorphic_rect(
 
         float min_dim = w < h ? w : h;
         float dscale = min_dim < 36.0f ? (min_dim / 36.0f) : 1.0f;
-        float off_d = 2.0f + 4.5f * dscale;
-        float inv_span_d = 1.0f / (off_d * 1.95f);
-        float off_l = 1.6f + 3.4f * dscale;
-        float inv_span_l = 1.0f / (off_l * 1.95f);
+        float off_d = 1.8f + 3.6f * dscale;
+        float inv_span_d = 1.0f / (off_d * 2.15f);
+        float off_l = 1.5f + 2.8f * dscale;
+        float inv_span_l = 1.0f / (off_l * 2.15f);
 
-        uint32_t light_in_dark = gen_ui_mul_rgb(env_col, 0.65f, 0.72f, 0.84f);
-        uint32_t light_in_rim_d = gen_ui_mul_rgb(env_col, 0.60f, 0.67f, 0.80f);
-        uint32_t outer_lip_col = gen_ui_lerp_rgb(0xFF344059u, 0xFFFFFFFFu, light_t);
-        float outer_lip_a = 0.48f * (1.0f - light_t) + 0.90f * light_t;
+        uint32_t light_in_dark = gen_ui_mul_rgb(env_col, 0.72f, 0.78f, 0.88f);
+        uint32_t light_in_rim_d = gen_ui_mul_rgb(env_col, 0.68f, 0.74f, 0.85f);
+        uint32_t dark_lip_base = is_cosmic_sapphire ? 0xFF284674u : 0xFF344059u;
+        uint32_t dark_in_light_base = is_cosmic_sapphire ? 0xFF1F3862u : 0xFF2E384Fu;
+        uint32_t dark_rim_light_base = is_cosmic_sapphire ? 0xFF3B66A4u : 0xFF3E4C6Au;
+        uint32_t outer_lip_col = gen_ui_lerp_rgb(dark_lip_base, 0xFFFFFFFFu, light_t);
+        float outer_lip_a = (is_cosmic_sapphire ? 0.34f : 0.48f) * (1.0f - light_t) + 0.70f * light_t;
         uint32_t in_dark_col = gen_ui_lerp_rgb(0xFF04060Au, light_in_dark, light_t);
-        uint32_t in_light_col = gen_ui_lerp_rgb(0xFF2E384Fu, 0xFFFFFFFFu, light_t);
+        uint32_t in_light_col = gen_ui_lerp_rgb(dark_in_light_base, 0xFFFFFFFFu, light_t);
         uint32_t rim_dark_col = gen_ui_lerp_rgb(0xFF020306u, light_in_rim_d, light_t);
-        uint32_t rim_light_col = gen_ui_lerp_rgb(0xFF3E4C6Au, 0xFFFFFFFFu, light_t);
-        float dark_peak = (0.72f + 0.10f * dscale) * (1.0f - light_t) + (0.60f + 0.14f * dscale) * light_t;
-        float light_peak = (0.44f + 0.08f * dscale) * (1.0f - light_t) + (0.86f + 0.10f * dscale) * light_t;
-        float rim_dark_a = 0.52f * (1.0f - light_t) + 0.46f * light_t;
-        float rim_light_a = 0.42f * (1.0f - light_t) + 0.86f * light_t;
-        uint32_t fallback_floor = is_light_env ? 0xFFDCE7F6u : 0xFF0F131Bu;
+        uint32_t rim_light_col = gen_ui_lerp_rgb(dark_rim_light_base, 0xFFFFFFFFu, light_t);
+        float dark_peak = (is_cosmic_sapphire ? (0.48f + 0.08f * dscale) : (0.72f + 0.10f * dscale)) * (1.0f - light_t)
+                        + (0.28f + 0.10f * dscale) * light_t;
+        float light_peak = (is_cosmic_sapphire ? (0.26f + 0.06f * dscale) : (0.44f + 0.08f * dscale)) * (1.0f - light_t)
+                         + (0.65f + 0.10f * dscale) * light_t;
+        float rim_dark_a = (is_cosmic_sapphire ? 0.38f : 0.52f) * (1.0f - light_t) + 0.28f * light_t;
+        float rim_light_a = (is_cosmic_sapphire ? 0.26f : 0.42f) * (1.0f - light_t) + 0.68f * light_t;
+        uint32_t fallback_floor = is_light_env ? 0xFFE3ECF9u : 0xFF0F131Bu;
 
         for (int32_t py = y0; py < y1; ++py) {
             uint32_t* row = pixels + (size_t)py * (size_t)fbw;
             float fy = (float)py + 0.5f;
+            float ty = (fy - y) * inv_h;
             float v_norm = (fy - cy) * inv_hh;
             for (int32_t px = x0; px < x1; ++px) {
                 float fx = (float)px + 0.5f;
@@ -858,7 +1234,6 @@ static void gen_ui_raster_neumorphic_rect(
 
                 uint32_t cur = row[px];
 
-                /* Crisp outer bottom-right lip catching the top-left key light */
                 if (dist > -0.25f && dist < 1.8f && outer_cov < 1.0f) {
                     float ldot = gen_ui_edge_light_dot(fx, fy, cx, cy, hx, hy);
                     if (ldot < 0.0f) {
@@ -868,13 +1243,12 @@ static void gen_ui_raster_neumorphic_rect(
                 }
 
                 if (outer_cov > 0.0f) {
-                    /* Slightly inverted dome floor (darker top-left, subtly lighter bottom-right) */
                     float u_norm = (fx - cx) * inv_hw;
                     float grad = (u_norm + v_norm) * 0.5f;
-                    uint32_t floor_col = has_bg ? gen_ui_shade_rgb(bg, grad * (is_light_env ? 4.0f : 3.0f)) : fallback_floor;
+                    uint32_t base_fill = has_grad ? gen_ui_lerp_rgb(bg, bg2, ((fx - x) * inv_w + ty) * 0.5f) : bg;
+                    uint32_t floor_col = has_bg ? gen_ui_shade_rgb(base_fill, grad * (is_light_env ? 2.5f : 2.5f)) : fallback_floor;
                     cur = gen_ui_blend_px(cur, floor_col, outer_cov);
 
-                    /* Inner top-left dark cavity shadow (zero crosstalk on bottom-right wall!) */
                     float d_dark = gen_ui_sdf_rrect(fx, fy, cx + off_d, cy + off_d, hx, hy, radius);
                     float t_dark = (off_d - d_dark) * inv_span_d;
                     if (t_dark < 1.0f) {
@@ -882,7 +1256,6 @@ static void gen_ui_raster_neumorphic_rect(
                         if (a_d > 0.002f) cur = gen_ui_blend_px(cur, in_dark_col, a_d);
                     }
 
-                    /* Inner bottom-right soft rim highlight (zero crosstalk on top-left wall!) */
                     float d_light = gen_ui_sdf_rrect(fx, fy, cx - off_l, cy - off_l, hx, hy, radius);
                     float t_light = (off_l - d_light) * inv_span_l;
                     if (t_light < 1.0f) {
@@ -890,7 +1263,6 @@ static void gen_ui_raster_neumorphic_rect(
                         if (a_l > 0.002f) cur = gen_ui_blend_px(cur, in_light_col, a_l);
                     }
 
-                    /* Crisp 1px interior rim bevel */
                     if (dist > -1.8f) {
                         float ring = 1.0f - fabsf(dist + 0.55f) / 1.15f;
                         if (ring > 0.0f) {
@@ -903,7 +1275,6 @@ static void gen_ui_raster_neumorphic_rect(
                         }
                     }
 
-                    /* Explicit accent border (e.g., sapphire active ring) */
                     if (has_border) {
                         float inner_cov = 0.5f - (dist + bw);
                         if (inner_cov < 0.0f) inner_cov = 0.0f;
@@ -920,53 +1291,50 @@ static void gen_ui_raster_neumorphic_rect(
         return;
     }
 
-    /* Sculpted floating surface: GEN_UI_ELEV_RAISED (1) or GEN_UI_ELEV_LIFTED (2) */
+    /* Sculpted floating surface: SOFT (4), RAISED (1), or LIFTED (2) */
+    bool is_soft = (elevation == GEN_UI_ELEV_SOFT);
     bool is_lifted = (elevation == GEN_UI_ELEV_LIFTED);
-    float ds_ox = is_lifted ? 9.0f : 6.0f;
-    float ds_oy = is_lifted ? 9.0f : 6.0f;
-    float ds_blur = is_lifted ? 18.5f : 14.0f;
-    float ds_alpha = is_lifted ? 0.88f : 0.80f;
+    float ds_ox = is_soft ? 1.5f : (is_lifted ? 6.0f : 4.5f);
+    float ds_oy = is_soft ? 6.0f : (is_lifted ? 11.0f : 6.5f);
+    float ds_blur = is_soft ? 19.0f : (is_lifted ? 25.0f : 18.0f);
+    float ds_alpha = is_soft ? 0.52f : (is_lifted ? 0.85f : 0.78f);
     uint32_t ds_col = is_lifted ? 0xFF040509u : 0xFF05070Bu;
 
-    float hl_ox = is_lifted ? -5.5f : -4.0f;
-    float hl_oy = is_lifted ? -5.5f : -4.0f;
-    float hl_blur = is_lifted ? 14.5f : 12.0f;
-    float hl_alpha = is_lifted ? 0.66f : 0.56f;
+    float hl_ox = is_soft ? -2.5f : (is_lifted ? -5.0f : -4.0f);
+    float hl_oy = is_soft ? -3.0f : (is_lifted ? -5.0f : -4.0f);
+    float hl_blur = is_soft ? 14.0f : (is_lifted ? 17.0f : 14.5f);
+    float hl_alpha = is_soft ? 0.24f : (is_lifted ? 0.64f : 0.54f);
     uint32_t hl_col = is_lifted ? 0xFF33405Au : 0xFF2B354Bu;
 
-    float bev_hi = is_lifted ? 0.20f : 0.14f;
-    float bev_lo = is_lifted ? 0.36f : 0.28f;
+    float bev_hi = is_soft ? 0.16f : (is_lifted ? 0.20f : 0.14f);
+    float bev_lo = is_soft ? 0.18f : (is_lifted ? 0.34f : 0.26f);
     uint32_t bev_hi_col = 0xFFE2EBFFu;
     uint32_t bev_lo_col = 0xFF04060Au;
-    float dome = is_lifted ? 6.5f : 4.5f;
+    float dome = is_soft ? 2.5f : (is_lifted ? 5.5f : 3.8f);
 
     if (light_t > 0.01f) {
-        /* Light Crystalline Diamond Ceramic Physics:
-           Pure brilliant-white #FFFFFF top-left facet halo + cool sapphire-crystal #B4C6E0 shadow */
-        uint32_t env_sapphire_ds = gen_ui_mul_rgb(env_col, 0.66f, 0.73f, 0.85f);
+        /* Plush Wide-Blur Crystalline Soft-Neumorphism (Diamond Light):
+           Airy 18-26px gentle sapphire-slate falloff + luminous pure-white top sheen */
+        uint32_t env_sapphire_ds = gen_ui_mul_rgb(env_col, 0.50f, 0.58f, 0.74f);
         uint32_t light_ds_col = env_sapphire_ds;
-        float light_ds_a = is_lifted ? 0.86f : 0.74f;
-        float light_hl_a = is_lifted ? 0.98f : 0.92f;
-        float light_bev_hi = is_lifted ? 0.96f : 0.88f;
-        float light_bev_lo = is_lifted ? 0.44f : 0.32f;
-        uint32_t light_bev_lo_col = gen_ui_mul_rgb(env_col, 0.70f, 0.77f, 0.88f);
-        float light_dome = is_lifted ? 7.5f : 5.5f;
+        float light_ds_a = is_soft ? 0.16f : (is_lifted ? 0.30f : 0.23f);
+        float light_hl_a = is_soft ? 0.72f : (is_lifted ? 0.88f : 0.80f);
+        float light_bev_hi = is_soft ? 0.88f : (is_lifted ? 0.94f : 0.88f);
+        float light_bev_lo = is_soft ? 0.12f : (is_lifted ? 0.22f : 0.16f);
+        uint32_t light_bev_lo_col = gen_ui_mul_rgb(env_col, 0.72f, 0.78f, 0.88f);
+        float light_dome = is_soft ? 2.5f : (is_lifted ? 5.0f : 3.5f);
 
         if (is_vivid) {
-            /* Luminous diamond-refracted prismatic shadow under jewel-tone buttons & badges */
-            uint32_t jewel_ds = gen_ui_mul_rgb(bg, 0.64f, 0.66f, 0.76f);
-            light_ds_col = gen_ui_lerp_rgb(env_sapphire_ds, jewel_ds, 0.48f);
-            light_ds_a = is_lifted ? 0.72f : 0.56f;
-            light_hl_a = is_lifted ? 0.94f : 0.86f;
-            light_bev_hi = is_lifted ? 0.64f : 0.50f;
-            light_bev_lo = is_lifted ? 0.34f : 0.24f;
-            light_bev_lo_col = gen_ui_mul_rgb(bg, 0.48f, 0.50f, 0.58f);
-            light_dome = is_lifted ? 13.0f : 9.5f;
+            uint32_t jewel_ds = gen_ui_mul_rgb(bg, 0.56f, 0.60f, 0.78f);
+            light_ds_col = gen_ui_lerp_rgb(env_sapphire_ds, jewel_ds, 0.62f);
+            light_ds_a = is_soft ? 0.28f : (is_lifted ? 0.44f : 0.34f);
+            light_hl_a = is_soft ? 0.65f : (is_lifted ? 0.82f : 0.72f);
+            light_bev_hi = is_lifted ? 0.55f : 0.42f;
+            light_bev_lo = 0.18f;
+            light_bev_lo_col = gen_ui_mul_rgb(bg, 0.50f, 0.52f, 0.62f);
+            light_dome = is_lifted ? 8.0f : 5.5f;
         }
 
-        hl_ox = hl_ox * (1.0f - light_t) + (is_lifted ? -6.5f : -5.0f) * light_t;
-        hl_oy = hl_oy * (1.0f - light_t) + (is_lifted ? -6.5f : -5.0f) * light_t;
-        hl_blur = hl_blur * (1.0f - light_t) + (is_lifted ? 16.5f : 13.5f) * light_t;
         hl_col = gen_ui_lerp_rgb(hl_col, 0xFFFFFFFFu, light_t);
         hl_alpha = hl_alpha * (1.0f - light_t) + light_hl_a * light_t;
         ds_col = gen_ui_lerp_rgb(ds_col, light_ds_col, light_t);
@@ -977,17 +1345,29 @@ static void gen_ui_raster_neumorphic_rect(
         bev_lo = bev_lo * (1.0f - light_t) + light_bev_lo * light_t;
         dome = dome * (1.0f - light_t) + light_dome * light_t;
     } else if (is_vivid) {
-        /* Dark-mode backlit prismatic aura for vivid jewel-tone controls */
-        hl_col = gen_ui_lerp_rgb(bg, 0xFFFFFFFFu, is_lifted ? 0.24f : 0.16f);
-        hl_alpha = is_lifted ? 0.36f : 0.26f;
-        ds_col = gen_ui_lerp_rgb(0xFF04060Cu, gen_ui_mul_rgb(bg, 0.22f, 0.22f, 0.30f), 0.35f);
+        /* Cosmic/dark backlit crystalline jewel glow */
+        hl_col = gen_ui_lerp_rgb(bg, 0xFFFFFFFFu, is_lifted ? 0.28f : 0.18f);
+        hl_alpha = is_soft ? 0.22f : (is_lifted ? 0.38f : 0.26f);
+        ds_col = gen_ui_lerp_rgb(0xFF030610u, gen_ui_mul_rgb(bg, 0.30f, 0.32f, 0.48f), 0.45f);
+        ds_alpha = is_lifted ? 0.72f : 0.58f;
         bev_hi_col = 0xFFFFFFFFu;
-        bev_hi = is_lifted ? 0.44f : 0.32f;
-        dome = is_lifted ? 10.5f : 7.5f;
+        bev_hi = is_lifted ? 0.42f : 0.30f;
+        dome = is_lifted ? 8.0f : 5.5f;
+    } else if (is_cosmic_sapphire) {
+        /* Plush Cosmic Sapphire Night: wide ambient shadow + whisper 1px ice-crystal rim sheen */
+        hl_col = is_lifted ? 0xFF284F88u : 0xFF1F3E6Eu;
+        hl_alpha = is_soft ? 0.26f : (is_lifted ? 0.46f : 0.36f);
+        ds_col = 0xFF030712u;
+        ds_alpha = is_soft ? 0.62f : (is_lifted ? 0.80f : 0.70f);
+        bev_hi_col = 0xFFB4D7FFu;
+        bev_hi = is_soft ? 0.18f : (is_lifted ? 0.28f : 0.22f);
+        bev_lo_col = 0xFF020610u;
+        bev_lo = 0.22f;
+        dome = is_soft ? 2.5f : (is_lifted ? 5.0f : 3.5f);
     }
 
     int32_t pad_tl = (int32_t)ceilf(-hl_ox + hl_blur * 1.35f) + 1;
-    int32_t pad_br = (int32_t)ceilf(ds_ox + ds_blur * 1.35f) + 1;
+    int32_t pad_br = (int32_t)ceilf((ds_ox > ds_oy ? ds_ox : ds_oy) + ds_blur * 1.35f) + 1;
     int32_t x0 = (int32_t)floorf(x) - pad_tl;
     int32_t y0 = (int32_t)floorf(y) - pad_tl;
     int32_t x1 = (int32_t)ceilf(x + w) + pad_br;
@@ -998,8 +1378,7 @@ static void gen_ui_raster_neumorphic_rect(
     if (y1 > fbh) y1 = fbh;
     if (x0 >= x1 || y0 >= y1) return;
 
-    /* Fast inner core bounds where outer shadows & edge bevels are identically 0 */
-    bool opaque_bg = ((bg >> 24u) & 0xFFu) == 0xFFu;
+    bool opaque_bg = ((bg >> 24u) & 0xFFu) == 0xFFu && !has_grad;
     int32_t core_pad = (int32_t)ceilf(radius + bw) + 3;
     int32_t ix0 = (int32_t)floorf(x) + core_pad;
     int32_t ix1 = (int32_t)ceilf(x + w) - core_pad;
@@ -1009,16 +1388,16 @@ static void gen_ui_raster_neumorphic_rect(
     if (ix1 > x1) ix1 = x1;
     if (iy0 < y0) iy0 = y0;
     if (iy1 > y1) iy1 = y1;
-    uint32_t fallback_surf = is_light_env ? 0xFFEEF5FDu : 0xFF171C27u;
+    uint32_t fallback_surf = is_light_env ? 0xFFF4F8FFu : 0xFF131D34u;
 
     for (int32_t py = y0; py < y1; ++py) {
         uint32_t* row = pixels + (size_t)py * (size_t)fbw;
         float fy = (float)py + 0.5f;
+        float ty = (fy - y) * inv_h;
         float v_norm = (fy - cy) * inv_hh;
         bool in_mid_y = (py >= iy0 && py < iy1);
 
         for (int32_t px = x0; px < x1; ++px) {
-            /* Fast interior matte/crystalline dome scanline (skips SDF + shadow math inside opaque card core!) */
             if (in_mid_y && px == ix0 && ix0 < ix1 && opaque_bg) {
                 for (int32_t k = ix0; k < ix1; ++k) {
                     float u_n = ((float)k + 0.5f - cx) * inv_hw;
@@ -1037,7 +1416,6 @@ static void gen_ui_raster_neumorphic_rect(
 
             uint32_t cur = row[px];
 
-            /* Dual-sided outer soft SDF shadows strictly outside the sculpted card body */
             if (outer_cov < 1.0f) {
                 float out_w = 1.0f - outer_cov;
                 float d_hl = gen_ui_sdf_rrect(fx, fy, cx + hl_ox, cy + hl_oy, hx, hy, radius);
@@ -1049,11 +1427,11 @@ static void gen_ui_raster_neumorphic_rect(
                 if (a_ds > 0.002f) cur = gen_ui_blend_px(cur, ds_col, a_ds);
             }
 
-            /* Sculpted surface + crisp crystalline hairline specular bevel */
             if (outer_cov > 0.0f) {
                 float u_norm = (fx - cx) * inv_hw;
                 float grad = -(u_norm + v_norm) * 0.5f;
-                uint32_t surf_bg = has_bg ? gen_ui_shade_rgb(bg, grad * dome) : fallback_surf;
+                uint32_t base_fill = has_grad ? gen_ui_lerp_rgb(bg, bg2, ((fx - x) * inv_w + ty) * 0.5f) : bg;
+                uint32_t surf_bg = has_bg ? gen_ui_shade_rgb(base_fill, grad * dome) : fallback_surf;
                 cur = gen_ui_blend_px(cur, surf_bg, outer_cov);
 
                 if (dist > -1.8f) {
@@ -1118,20 +1496,22 @@ static void gen_ui_render_to_fb(void) {
     size_t total = (size_t)w * (size_t)h;
     for (size_t i = 0; i < total; ++i) px[i] = 0xFF0A0D14u;
 
-    /* Pass A: SDF Anti-Aliased Rounded Rects, Neumorphic Surfaces & Progress Bars */
+    /* Pass A: SDF Anti-Aliased Rounded Rects, Plush Neumorphic Surfaces, Progress Bars & Vector Icons */
     for (int32_t i = 0; i < _gen_ui.draw_count; ++i) {
         const GenUiDrawCmd* cmd = &_gen_ui.draws[i];
         if (cmd->kind == GEN_DRAW_RECT) {
             gen_ui_raster_neumorphic_rect(
                 px, w, h, cmd->x, cmd->y, cmd->w, cmd->h,
-                cmd->radius, cmd->bg, cmd->border_width, cmd->border_color,
+                cmd->radius, cmd->bg, cmd->bg2, cmd->border_width, cmd->border_color,
                 cmd->elevation
             );
+        } else if (cmd->kind == GEN_DRAW_ICON) {
+            gen_ui_raster_icon(px, w, h, cmd->x, cmd->y, cmd->w, cmd->icon_id, cmd->color);
         } else if (cmd->kind == GEN_DRAW_PROGRESS) {
             uint32_t track = (cmd->bg & 0xFF000000u) != 0u ? cmd->bg : 0xFF10141Du;
             gen_ui_raster_neumorphic_rect(
                 px, w, h, cmd->x, cmd->y, cmd->w, cmd->h,
-                cmd->radius, track, cmd->border_width, cmd->border_color,
+                cmd->radius, track, 0u, cmd->border_width, cmd->border_color,
                 cmd->elevation
             );
             float pad_f = (cmd->elevation == GEN_UI_ELEV_INSET && cmd->h >= 8.0f) ? 1.5f : 0.0f;
@@ -1141,34 +1521,39 @@ static void gen_ui_render_to_fb(void) {
                 float fr = cmd->radius > pad_f ? (cmd->radius - pad_f) : (fh * 0.5f);
                 gen_ui_raster_rounded_rect(
                     px, w, h, cmd->x + pad_f, cmd->y + pad_f, fw, fh,
-                    fr, cmd->color, 0.0f, 0u
+                    fr, cmd->color, cmd->bg2, 0.0f, 0u
                 );
-                /* Subtle top specular gleam on nested luminous progress fill */
                 if (cmd->elevation == GEN_UI_ELEV_INSET && fh >= 5.0f) {
                     gen_ui_raster_rounded_rect(
                         px, w, h, cmd->x + pad_f + 1.0f, cmd->y + pad_f + 0.5f,
-                        fw - 2.0f, fh * 0.36f, fr * 0.5f, 0x38FFFFFFu, 0.0f, 0u
+                        fw - 2.0f, fh * 0.36f, fr * 0.5f, 0x38FFFFFFu, 0u, 0.0f, 0u
                     );
                 }
             }
         }
     }
 
-    /* Pass B: Crisp Native UTF-8 Typography (Windows GDI ClearType Segoe UI via DrawTextW) */
+    /* Pass B: Crisp Native UTF-8 Typography (Segoe UI Variable + Consolas ClearType via DrawTextW) */
 #ifdef _WIN32
     GdiFlush();
     SetBkMode(_gen_ui.mem_dc, TRANSPARENT);
     for (int32_t i = 0; i < _gen_ui.draw_count; ++i) {
         const GenUiDrawCmd* cmd = &_gen_ui.draws[i];
         if (cmd->kind != GEN_DRAW_TEXT || cmd->text_len <= 0) continue;
-        int fpx = (int)(cmd->font_size * 1.18f + 0.5f);
+        int fpx = (int)(cmd->font_size * (cmd->mono ? 1.15f : 1.20f) + 0.5f);
         if (fpx < 9) fpx = 9;
+        int fw = (int)(cmd->font_weight ? cmd->font_weight : (cmd->bold ? FW_SEMIBOLD : FW_NORMAL));
+        const char* face = cmd->mono
+            ? "Consolas"
+            : (cmd->font_size >= 15.0f ? "Segoe UI Variable Display" : "Segoe UI Variable Text");
         HFONT font = CreateFontA(
             -fpx, 0, 0, 0,
-            cmd->bold ? FW_SEMIBOLD : FW_NORMAL,
+            fw,
             FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI"
+            CLEARTYPE_QUALITY,
+            cmd->mono ? (FIXED_PITCH | FF_MODERN) : (DEFAULT_PITCH | FF_SWISS),
+            face
         );
         HGDIOBJ old_font = SelectObject(_gen_ui.mem_dc, font);
         uint32_t c = cmd->color;
@@ -1268,6 +1653,17 @@ static LRESULT CALLBACK gen_ui_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             }
             return 0;
         }
+        case WM_CHAR: {
+            int32_t ch = (int32_t)(wp & 0xFFFF);
+            if (ch == 8 || ch == 13 || (ch >= 32 && ch <= 126)) {
+                int32_t nxt = (_gen_ui.key_tail + 1) & 63;
+                if (nxt != _gen_ui.key_head) {
+                    _gen_ui.key_queue[_gen_ui.key_tail] = ch;
+                    _gen_ui.key_tail = nxt;
+                }
+            }
+            return 0;
+        }
         case WM_CLOSE:
         case WM_DESTROY:
             _gen_ui.win_should_close = true;
@@ -1340,4 +1736,10 @@ static void gen_ui_window_present(void) {}
 
 static float gen_ui_window_width(void) { return _gen_ui.frame_w; }
 static float gen_ui_window_height(void) { return _gen_ui.frame_h; }
+static int32_t gen_ui_key_char(void) {
+    if (_gen_ui.key_head == _gen_ui.key_tail) return 0;
+    int32_t ch = _gen_ui.key_queue[_gen_ui.key_head];
+    _gen_ui.key_head = (_gen_ui.key_head + 1) & 63;
+    return ch;
+}
 "#;

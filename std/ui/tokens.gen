@@ -1,0 +1,184 @@
+# genesis-ui v0.4.2 — Standard Design Tokens & Reusable Primitives (`std/ui/tokens.gen`)
+# Import directly in any Genesis desktop app: `import "std/ui/tokens.gen"`
+#
+# Provides:
+#   - Crystalline Diamond Light & Cosmic Sapphire Night base surface tokens
+#   - Plush `elevation: soft | raised | lifted | inset` cards & diagonal `bg2` gradient controls
+#   - Alpha-blended 1px hairlines (`#0F172A14` / `#FFFFFF14`)
+#   - Refined `weight: regular | medium | semibold | bold` + `mono: true` typography tokens
+#   - 19 built-in zero-asset 2D SDF vector icons (`geodesic`, `sparkle`, `arrow_up`, `check`,
+#     `check_circle`, `dot`, `spinner`, `plus`, `chevron_down`, `chevron_right`, `file`,
+#     `edit`, `terminal`, `diff`, `layers`, `paperclip`, `sun`, `moon`, `sidebar`)
+
+style GenUiRow
+  layout: row
+  align: center
+  justify: start
+  gap: 8
+end
+
+style GenUiRowBetween
+  layout: row
+  align: center
+  justify: space_between
+  gap: 8
+end
+
+style GenUiCol
+  layout: col
+  align: stretch
+  gap: 8
+end
+
+# ---- Crystalline Diamond Light Tokens ----
+
+style GenUiDiamondCanvas
+  layout: col
+  align: stretch
+  grow: 1
+  bg: #F3F7FD
+  bg2: #EBF2FB
+  color: #0F172A
+end
+
+style GenUiDiamondCard
+  layout: col
+  align: stretch
+  pad: 14 16
+  gap: 8
+  bg: #FFFFFF
+  border: #0F172A12
+  radius: 12
+  elevation: soft
+end
+
+style GenUiDiamondHairlineH
+  height: 1
+  bg: #0F172A14
+end
+
+style GenUiDiamondHairlineV
+  width: 1
+  bg: #0F172A14
+end
+
+style GenUiDiamondTitle
+  color: #0F172A
+  font_size: 15
+  weight: semibold
+end
+
+style GenUiDiamondBody
+  color: #1E293B
+  font_size: 13
+  weight: regular
+end
+
+style GenUiDiamondMuted
+  color: #64748B
+  font_size: 12
+  weight: regular
+end
+
+style GenUiDiamondCode
+  color: #1E293B
+  font_size: 11.5
+  mono: true
+end
+
+# ---- Cosmic Sapphire Night Tokens ----
+
+style GenUiCosmicCanvas < GenUiDiamondCanvas
+  bg: #0D1528
+  bg2: #101A32
+  color: #E2E8F0
+end
+
+style GenUiCosmicCard < GenUiDiamondCard
+  bg: #141F3A
+  border: #B4D7FF1D
+end
+
+style GenUiCosmicHairlineH
+  height: 1
+  bg: #FFFFFF14
+end
+
+style GenUiCosmicHairlineV
+  width: 1
+  bg: #FFFFFF14
+end
+
+style GenUiCosmicTitle < GenUiDiamondTitle
+  color: #F8FAFC
+end
+
+style GenUiCosmicBody < GenUiDiamondBody
+  color: #DCE5F4
+end
+
+style GenUiCosmicMuted < GenUiDiamondMuted
+  color: #8499BC
+end
+
+# ---- Shared Primary Action Controls ----
+
+style GenUiPrimaryPill
+  layout: row
+  align: center
+  justify: center
+  pad: 8 14
+  bg: #2563EB
+  bg2: #5B4CE6
+  color: #FFFFFF
+  radius: 9
+  font_size: 12.5
+  weight: medium
+  elevation: soft
+  hover do
+    bg: #3270F4
+    bg2: #6D5CF0
+    elevation: lifted
+  end
+  active do
+    bg: #1D4ED8
+    bg2: #4C3DD4
+    elevation: inset
+  end
+end
+
+style GenUiSendCircle
+  width: 30
+  height: 30
+  bg: #2563EB
+  bg2: #7C3AED
+  color: #FFFFFF
+  radius: 15
+  elevation: lifted
+  hover do
+    bg: #3270F4
+    bg2: #8B5CF6
+    elevation: lifted
+  end
+  active do
+    bg: #1D4ED8
+    bg2: #6D28D9
+    elevation: inset
+  end
+end
+
+fn gen_ui_brand_header(title: str, subtitle: str, dark: bool)
+  if dark then
+    ui_panel(GenUiRow) do
+      ui_icon("geodesic", 17.0, 0xFF38BDF8)
+      ui_text(title, GenUiCosmicTitle)
+      ui_text(subtitle, GenUiCosmicMuted)
+    end
+  else
+    ui_panel(GenUiRow) do
+      ui_icon("geodesic", 17.0, 0xFF2563EB)
+      ui_text(title, GenUiDiamondTitle)
+      ui_text(subtitle, GenUiDiamondMuted)
+    end
+  end
+end

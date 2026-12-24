@@ -1623,6 +1623,8 @@ impl<'a> FnIrBuilder<'a> {
                             BuiltinKind::StrToBytes => "builtin.str_to_bytes",
                             BuiltinKind::FileReadBytes => "builtin.file_read_bytes",
                             BuiltinKind::FileWriteBytes => "builtin.file_write_bytes",
+                            BuiltinKind::FileSize => "builtin.file_size",
+                            BuiltinKind::FileReadRange => "builtin.file_read_range",
                             BuiltinKind::ArgCount => "builtin.arg_count",
                             BuiltinKind::ArgGet => "builtin.arg_get",
                             BuiltinKind::BytesNew => "builtin.bytes_new",
@@ -1649,6 +1651,9 @@ impl<'a> FnIrBuilder<'a> {
                             BuiltinKind::UiWindowPresent => "builtin.ui_window_present",
                             BuiltinKind::UiWindowWidth => "builtin.ui_window_width",
                             BuiltinKind::UiWindowHeight => "builtin.ui_window_height",
+                            BuiltinKind::UiKeyChar => "builtin.ui_key_char",
+                            BuiltinKind::UiIcon => "builtin.ui_icon",
+                            BuiltinKind::UiIconButton => "builtin.ui_icon_button",
                             BuiltinKind::UiRenderBmp => "builtin.ui_render_bmp",
                         };
                         let dst = if expr.ty == Type::Void {

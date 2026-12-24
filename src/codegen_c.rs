@@ -1140,7 +1140,38 @@ static void gen_list_push(GenList* l, const void* elem) {
     }
 }
 
-/* ---- File I/O & CLI Args ---- */
+/* ---- File I/O (64-bit Streaming Ready) & CLI Args ---- */
+static int64_t gen_file_size(GenStr* path) {
+    if (!path || !path->data) return -1;
+    FILE* f = fopen(path->data, "rb");
+    if (!f) return -1;
+#ifdef _WIN32
+    _fseeki64(f, 0, SEEK_END);
+    int64_t sz = (int64_t)_ftelli64(f);
+#else
+    fseeko(f, 0, SEEK_END);
+    int64_t sz = (int64_t)ftello(f);
+#endif
+    fclose(f);
+    return sz;
+}
+
+static GenBytes* gen_file_read_range(GenStr* path, int64_t offset, int32_t len) {
+    if (!path || !path->data || offset < 0 || len <= 0) return gen_bytes_new(0);
+    FILE* f = fopen(path->data, "rb");
+    if (!f) return gen_bytes_new(0);
+#ifdef _WIN32
+    if (_fseeki64(f, offset, SEEK_SET) != 0) { fclose(f); return gen_bytes_new(0); }
+#else
+    if (fseeko(f, (off_t)offset, SEEK_SET) != 0) { fclose(f); return gen_bytes_new(0); }
+#endif
+    GenBytes* b = gen_bytes_new(len);
+    size_t got = fread(b->data, 1u, (size_t)len, f);
+    b->len = (int32_t)got;
+    fclose(f);
+    return b;
+}
+
 static GenBytes* gen_file_read_bytes(GenStr* path) {
     if (!path || !path->data) return gen_bytes_new(0);
     FILE* f = fopen(path->data, "rb");
@@ -2756,6 +2787,16 @@ static GenStr* gen_arg_get(int32_t idx) {
                         self.format_expr(&args[0]),
                         self.format_expr(&args[1])
                     ),
+                    BuiltinKind::FileSize => format!(
+                        "gen_file_size({})",
+                        self.format_expr(&args[0])
+                    ),
+                    BuiltinKind::FileReadRange => format!(
+                        "gen_file_read_range({}, (int64_t)({}), (int32_t)({}))",
+                        self.format_expr(&args[0]),
+                        self.format_expr(&args[1]),
+                        self.format_expr(&args[2])
+                    ),
                     BuiltinKind::ArgCount => "((int32_t)_gen_argc)".to_string(),
                     BuiltinKind::ArgGet => {
                         format!("gen_arg_get((int32_t)({}))", self.format_expr(&args[0]))
@@ -2811,6 +2852,20 @@ static GenStr* gen_arg_get(int32_t idx) {
                     BuiltinKind::UiWindowPresent => "gen_ui_window_present()".to_string(),
                     BuiltinKind::UiWindowWidth => "gen_ui_window_width()".to_string(),
                     BuiltinKind::UiWindowHeight => "gen_ui_window_height()".to_string(),
+                    BuiltinKind::UiKeyChar => "gen_ui_key_char()".to_string(),
+                    BuiltinKind::UiIcon => format!(
+                        "gen_ui_icon({}, (float)({}), (uint32_t)({}))",
+                        self.format_cstr(&args[0]),
+                        self.format_expr(&args[1]),
+                        self.format_expr(&args[2])
+                    ),
+                    BuiltinKind::UiIconButton => format!(
+                        "gen_ui_icon_button({}, {}, (float)({}), {})",
+                        self.format_cstr(&args[0]),
+                        self.format_cstr(&args[1]),
+                        self.format_expr(&args[2]),
+                        self.format_expr(&args[3])
+                    ),
                     BuiltinKind::UiRenderBmp => {
                         format!("gen_ui_render_bmp({})", self.format_cstr(&args[0]))
                     }
@@ -2903,12 +2958,14 @@ pub fn c_escape(s: &str) -> String {
 
 fn format_style_props_c(p: &ResolvedStyleProps) -> String {
     format!(
-        "{{ {}u, {}u, {}u, {}u, {}u, {}, {}, {}, {}, {}, {}, 0x{:08X}u, 0x{:08X}u, {}, 0x{:08X}u, {}, {} }}",
+        "{{ {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}, {}, {}, {}, {}, {}, 0x{:08X}u, 0x{:08X}u, 0x{:08X}u, {}, 0x{:08X}u, {}, {} }}",
         p.layout,
         p.align,
         p.justify,
         if p.bold { 1 } else { 0 },
+        if p.mono { 1 } else { 0 },
         p.elevation,
+        p.font_weight,
         format_c_float(p.gap as f64, true),
         format_c_float(p.pad_x as f64, true),
         format_c_float(p.pad_y as f64, true),
@@ -2916,6 +2973,7 @@ fn format_style_props_c(p: &ResolvedStyleProps) -> String {
         format_c_float(p.height as f64, true),
         format_c_float(p.grow as f64, true),
         p.bg,
+        p.bg2,
         p.color,
         format_c_float(p.border_width as f64, true),
         p.border_color,

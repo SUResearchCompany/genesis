@@ -186,6 +186,9 @@ pub struct ResolvedStyleProps {
     pub radius: f32,
     pub font_size: f32,
     pub bold: bool,
+    pub mono: bool,
+    pub font_weight: u16,
+    pub bg2: u32,           // 0 = solid bg; non-zero = diagonal gradient bg -> bg2
 }
 
 impl Default for ResolvedStyleProps {
@@ -208,6 +211,9 @@ impl Default for ResolvedStyleProps {
             radius: 0.0,
             font_size: 14.0,
             bold: false,
+            mono: false,
+            font_weight: 400,
+            bg2: 0x0000_0000,
         }
     }
 }
@@ -418,6 +424,8 @@ pub enum BuiltinKind {
     StrToBytes,
     FileReadBytes,
     FileWriteBytes,
+    FileSize,
+    FileReadRange,
     ArgCount,
     ArgGet,
     BytesNew,
@@ -445,6 +453,9 @@ pub enum BuiltinKind {
     UiWindowPresent,
     UiWindowWidth,
     UiWindowHeight,
+    UiKeyChar,
+    UiIcon,
+    UiIconButton,
     UiRenderBmp,
 }
 
@@ -3633,6 +3644,64 @@ impl Checker {
                     span,
                 });
             }
+            "file_size" => {
+                self.require_not_kernel("'file_size(path)'", span)?;
+                if args.len() != 1 {
+                    return Err(SemaError {
+                        message: format!("'file_size(path)' takes 1 argument, found {}", args.len()),
+                        span,
+                    });
+                }
+                let tp = self.check_expr(&args[0], Some(&Type::Str))?;
+                if tp.ty != Type::Str {
+                    return Err(SemaError {
+                        message: format!("'file_size(path)' expects 'str', found '{}'", tp.ty),
+                        span: args[0].span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::FileSize),
+                        args: vec![tp],
+                    },
+                    ty: Type::I64,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "file_read_range" => {
+                self.require_not_kernel("'file_read_range(path, offset, len)'", span)?;
+                if args.len() != 3 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'file_read_range(path, offset, len)' takes 3 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tp = self.check_expr(&args[0], Some(&Type::Str))?;
+                let toff = self.check_expr(&args[1], Some(&Type::I64))?;
+                let tlen = self.check_expr(&args[2], Some(&Type::I32))?;
+                if tp.ty != Type::Str || !toff.ty.is_int() || !tlen.ty.is_int() {
+                    return Err(SemaError {
+                        message: format!(
+                            "'file_read_range' expects (str, int, int), found ({}, {}, {})",
+                            tp.ty, toff.ty, tlen.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::FileReadRange),
+                        args: vec![tp, toff, tlen],
+                    },
+                    ty: Type::Bytes,
+                    arena_origin: None,
+                    span,
+                });
+            }
             "arg_count" => {
                 if !args.is_empty() {
                     return Err(SemaError {
@@ -4033,6 +4102,91 @@ impl Checker {
                         args: Vec::new(),
                     },
                     ty: Type::F32,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_key_char" => {
+                self.require_ui_not_kernel("'ui_key_char()'", span)?;
+                if !args.is_empty() {
+                    return Err(SemaError {
+                        message: format!("'ui_key_char()' takes 0 arguments, found {}", args.len()),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiKeyChar),
+                        args: Vec::new(),
+                    },
+                    ty: Type::I32,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_icon" => {
+                self.require_ui_not_kernel("'ui_icon(name, size_px, argb_color)'", span)?;
+                if args.len() != 3 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_icon(name, size_px, argb_color)' takes 3 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tname = self.check_expr(&args[0], Some(&Type::Str))?;
+                let tsz = self.check_expr(&args[1], Some(&Type::F32))?;
+                let tcol = self.check_expr(&args[2], Some(&Type::U32))?;
+                if tname.ty != Type::Str || !tsz.ty.is_numeric() || !tcol.ty.is_int() {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_icon' expects (str, numeric, int color), found ({}, {}, {})",
+                            tname.ty, tsz.ty, tcol.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiIcon),
+                        args: vec![tname, tsz, tcol],
+                    },
+                    ty: Type::Void,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_icon_button" => {
+                self.require_ui_not_kernel("'ui_icon_button(id, icon, size_px, style)'", span)?;
+                if args.len() != 4 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_icon_button(id, icon, size_px, style)' takes 4 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tid = self.check_expr(&args[0], Some(&Type::Str))?;
+                let ticon = self.check_expr(&args[1], Some(&Type::Str))?;
+                let tsz = self.check_expr(&args[2], Some(&Type::F32))?;
+                let ts = self.check_expr(&args[3], Some(&Type::Style))?;
+                if tid.ty != Type::Str || ticon.ty != Type::Str || !tsz.ty.is_numeric() || ts.ty != Type::Style {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_icon_button' expects (str, str, numeric, Style), found ({}, {}, {}, {})",
+                            tid.ty, ticon.ty, tsz.ty, ts.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiIconButton),
+                        args: vec![tid, ticon, tsz, ts],
+                    },
+                    ty: Type::Bool,
                     arena_origin: None,
                     span,
                 });
@@ -4467,6 +4621,19 @@ fn apply_style_prop(
                 });
             }
         },
+        "bg2" => match prop.value {
+            StyleValue::Color(c) => out.bg2 = c,
+            StyleValue::Ident(ref s) if s == "transparent" || s == "none" => out.bg2 = 0,
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' property 'bg2' expects a #RRGGBB color or 'transparent'",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
         "color" => match prop.value {
             StyleValue::Color(c) => out.color = c,
             _ => {
@@ -4481,6 +4648,10 @@ fn apply_style_prop(
                 out.border_width = check_nonneg(w, "border", prop.span)?;
                 out.border_color = c;
             }
+            StyleValue::Color(c) => {
+                out.border_width = 1.0;
+                out.border_color = c;
+            }
             StyleValue::Number(w) if w == 0.0 => {
                 out.border_width = 0.0;
                 out.border_color = 0;
@@ -4488,7 +4659,7 @@ fn apply_style_prop(
             _ => {
                 return Err(SemaError {
                     message: format!(
-                        "style '{}' property 'border' expects '<width> #RRGGBB' (or '0')",
+                        "style '{}' property 'border' expects '<width> #RRGGBB[AA]' (or '0')",
                         style_name
                     ),
                     span: prop.span,
@@ -4517,10 +4688,63 @@ fn apply_style_prop(
             }
         },
         "bold" => match prop.value {
-            StyleValue::Bool(b) => out.bold = b,
+            StyleValue::Bool(b) => {
+                out.bold = b;
+                out.font_weight = if b { 600 } else { 400 };
+            }
             _ => {
                 return Err(SemaError {
                     message: format!("style '{}' property 'bold' expects 'true' or 'false'", style_name),
+                    span: prop.span,
+                });
+            }
+        },
+        "weight" => match &prop.value {
+            StyleValue::Ident(s) => match s.as_str() {
+                "regular" | "normal" => { out.font_weight = 400; out.bold = false; }
+                "medium" => { out.font_weight = 500; out.bold = false; }
+                "semibold" => { out.font_weight = 600; out.bold = true; }
+                "bold" => { out.font_weight = 700; out.bold = true; }
+                other => {
+                    return Err(SemaError {
+                        message: format!(
+                            "style '{}' invalid 'weight' value '{}' (expected regular|medium|semibold|bold or 400..700)",
+                            style_name, other
+                        ),
+                        span: prop.span,
+                    });
+                }
+            },
+            StyleValue::Number(v) => {
+                let w = *v as i32;
+                if w == 400 || w == 500 || w == 600 || w == 700 {
+                    out.font_weight = w as u16;
+                    out.bold = w >= 600;
+                } else {
+                    return Err(SemaError {
+                        message: format!(
+                            "style '{}' numeric 'weight' must be 400, 500, 600, or 700",
+                            style_name
+                        ),
+                        span: prop.span,
+                    });
+                }
+            }
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' property 'weight' expects regular|medium|semibold|bold or 400|500|600|700",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
+        "mono" => match prop.value {
+            StyleValue::Bool(b) => out.mono = b,
+            _ => {
+                return Err(SemaError {
+                    message: format!("style '{}' property 'mono' expects 'true' or 'false'", style_name),
                     span: prop.span,
                 });
             }
@@ -4531,10 +4755,11 @@ fn apply_style_prop(
                 "raised" => out.elevation = 1,
                 "lifted" => out.elevation = 2,
                 "inset" => out.elevation = 3,
+                "soft" => out.elevation = 4,
                 other => {
                     return Err(SemaError {
                         message: format!(
-                            "style '{}' invalid 'elevation' value '{}' (expected 'flat', 'raised', 'lifted', or 'inset')",
+                            "style '{}' invalid 'elevation' value '{}' (expected 'flat', 'soft', 'raised', 'lifted', or 'inset')",
                             style_name, other
                         ),
                         span: prop.span,
@@ -4544,7 +4769,7 @@ fn apply_style_prop(
             _ => {
                 return Err(SemaError {
                     message: format!(
-                        "style '{}' property 'elevation' expects 'flat', 'raised', 'lifted', or 'inset'",
+                        "style '{}' property 'elevation' expects 'flat', 'soft', 'raised', 'lifted', or 'inset'",
                         style_name
                     ),
                     span: prop.span,

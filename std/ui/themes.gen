@@ -1,0 +1,502 @@
+# genesis-ui v0.4.2 — Colorful Crystalline 8-Theme Pack (`std/ui/themes.gen`)
+# Import directly in any Genesis desktop app: `import "std/ui/themes.gen"`
+#
+# Ships 8 curated palettes built with calm high-contrast Cursor/Linear visual discipline
+# (90% readable neutral/tinted ink, 8% alpha hairlines, plush chromatic soft-neumorphic depth):
+#   0: Diamond Light     (Frosted quartz crystal light — #F3F7FD / #2563EB / #7C3AED)
+#   1: Cosmic Sapphire   (Deep sapphire glass night    — #0D1528 / #38BDF8 / #2563EB)
+#   2: Aurora Prism      (Coolors Bold Hues dark       — #F72585, #7209B7, #3A0CA3, #4361EE, #4CC9F0)
+#   3: Glacial Sapphire  (Coolors Ocean Breeze light   — #03045E, #0077B6, #00B4D8, #90E0EF, #CAF0F8)
+#   4: Twilight Amethyst (Coolors Purple Dream dark    — #231942, #5E548E, #9F86C0, #BE95C4, #E0B1CB)
+#   5: Iridescent Opal   (Coolors Pastel Fantasy light — #7BDFF2, #B2F7EF, #EFF7F6, #F7D6E0, #F2B5D4)
+#   6: Solar Ruby        (Coolors Sunset Bliss dark    — #FFBC42, #D81159, #8F2D56, #218380, #73D2DE)
+#   7: Emerald Jade      (Coolors Forest Green dark    — #1F2421, #216869, #49A078, #9CC5A1, #DCE1DE)
+
+import "tokens.gen"
+
+# ---- Theme 2: Aurora Prism (Coolors Bold Hues — Vibrant Dark) ----
+
+style GenUiAuroraCanvas < GenUiDiamondCanvas
+  bg: #100B24
+  bg2: #161033
+  color: #EEF2FF
+end
+
+style GenUiAuroraCard < GenUiDiamondCard
+  bg: #19123B
+  border: #4CC9F024
+end
+
+style GenUiAuroraHairlineH
+  height: 1
+  bg: #4CC9F018
+end
+
+style GenUiAuroraHairlineV
+  width: 1
+  bg: #4CC9F018
+end
+
+style GenUiAuroraTitle < GenUiDiamondTitle
+  color: #F5F7FF
+end
+
+style GenUiAuroraBody < GenUiDiamondBody
+  color: #DCE2F7
+end
+
+style GenUiAuroraMuted < GenUiDiamondMuted
+  color: #8D8BB8
+end
+
+style GenUiAuroraPrimary < GenUiPrimaryPill
+  bg: #4361EE
+  bg2: #7209B7
+  hover do
+    bg: #516FF5
+    bg2: #861AD0
+    elevation: lifted
+  end
+  active do
+    bg: #3A0CA3
+    bg2: #5D0896
+    elevation: inset
+  end
+end
+
+style GenUiAuroraSend < GenUiSendCircle
+  bg: #4361EE
+  bg2: #F72585
+  hover do
+    bg: #5371F5
+    bg2: #FF3B95
+    elevation: lifted
+  end
+  active do
+    bg: #3A0CA3
+    bg2: #D81B72
+    elevation: inset
+  end
+end
+
+# ---- Theme 3: Glacial Sapphire (Coolors Ocean Breeze — Luminous Light) ----
+
+style GenUiGlacialCanvas < GenUiDiamondCanvas
+  bg: #EAF7FC
+  bg2: #E3F4FA
+  color: #03045E
+end
+
+style GenUiGlacialCard < GenUiDiamondCard
+  bg: #F7FDFF
+  border: #0077B618
+end
+
+style GenUiGlacialHairlineH
+  height: 1
+  bg: #03045E14
+end
+
+style GenUiGlacialHairlineV
+  width: 1
+  bg: #03045E14
+end
+
+style GenUiGlacialTitle < GenUiDiamondTitle
+  color: #03045E
+end
+
+style GenUiGlacialBody < GenUiDiamondBody
+  color: #0E2447
+end
+
+style GenUiGlacialMuted < GenUiDiamondMuted
+  color: #3E6385
+end
+
+style GenUiGlacialPrimary < GenUiPrimaryPill
+  bg: #0077B6
+  bg2: #00B4D8
+  hover do
+    bg: #0088CE
+    bg2: #12C3E6
+    elevation: lifted
+  end
+  active do
+    bg: #03045E
+    bg2: #0077B6
+    elevation: inset
+  end
+end
+
+style GenUiGlacialSend < GenUiSendCircle
+  bg: #0077B6
+  bg2: #00B4D8
+  hover do
+    bg: #0088CE
+    bg2: #12C3E6
+    elevation: lifted
+  end
+  active do
+    bg: #03045E
+    bg2: #0077B6
+    elevation: inset
+  end
+end
+
+# ---- Theme 4: Twilight Amethyst (Coolors Purple Dream — Vibrant Dark) ----
+
+style GenUiTwilightCanvas < GenUiDiamondCanvas
+  bg: #17112B
+  bg2: #1D1536
+  color: #F5EFFA
+end
+
+style GenUiTwilightCard < GenUiDiamondCard
+  bg: #231942
+  border: #E0B1CB22
+end
+
+style GenUiTwilightHairlineH
+  height: 1
+  bg: #E0B1CB16
+end
+
+style GenUiTwilightHairlineV
+  width: 1
+  bg: #E0B1CB16
+end
+
+style GenUiTwilightTitle < GenUiDiamondTitle
+  color: #FAF5FF
+end
+
+style GenUiTwilightBody < GenUiDiamondBody
+  color: #E5DAF0
+end
+
+style GenUiTwilightMuted < GenUiDiamondMuted
+  color: #9F8EC0
+end
+
+style GenUiTwilightPrimary < GenUiPrimaryPill
+  bg: #5E548E
+  bg2: #9F86C0
+  hover do
+    bg: #6F64A4
+    bg2: #B097D1
+    elevation: lifted
+  end
+  active do
+    bg: #4C4375
+    bg2: #856DA6
+    elevation: inset
+  end
+end
+
+style GenUiTwilightSend < GenUiSendCircle
+  bg: #5E548E
+  bg2: #BE95C4
+  hover do
+    bg: #7166A6
+    bg2: #CCA4D2
+    elevation: lifted
+  end
+  active do
+    bg: #4C4375
+    bg2: #9F86C0
+    elevation: inset
+  end
+end
+
+# ---- Theme 5: Iridescent Opal (Coolors Pastel Fantasy — Luminous Light) ----
+
+style GenUiOpalCanvas < GenUiDiamondCanvas
+  bg: #EFF7F6
+  bg2: #F5F2F6
+  color: #1F2937
+end
+
+style GenUiOpalCard < GenUiDiamondCard
+  bg: #FFFFFF
+  border: #1F293714
+end
+
+style GenUiOpalHairlineH
+  height: 1
+  bg: #1F293714
+end
+
+style GenUiOpalHairlineV
+  width: 1
+  bg: #1F293714
+end
+
+style GenUiOpalTitle < GenUiDiamondTitle
+  color: #1F2937
+end
+
+style GenUiOpalBody < GenUiDiamondBody
+  color: #2B3544
+end
+
+style GenUiOpalMuted < GenUiDiamondMuted
+  color: #5C6978
+end
+
+style GenUiOpalPrimary < GenUiPrimaryPill
+  bg: #7BDFF2
+  bg2: #F2B5D4
+  color: #1F2937
+  weight: semibold
+  hover do
+    bg: #8DE6F6
+    bg2: #F6C3DD
+    elevation: lifted
+  end
+  active do
+    bg: #65D4EA
+    bg2: #E6A1C4
+    elevation: inset
+  end
+end
+
+style GenUiOpalSend < GenUiSendCircle
+  bg: #7BDFF2
+  bg2: #F2B5D4
+  color: #1F2937
+  hover do
+    bg: #8DE6F6
+    bg2: #F6C3DD
+    elevation: lifted
+  end
+  active do
+    bg: #65D4EA
+    bg2: #E6A1C4
+    elevation: inset
+  end
+end
+
+# ---- Theme 6: Solar Ruby (Coolors Sunset Bliss — Vibrant Dark) ----
+
+style GenUiRubyCanvas < GenUiDiamondCanvas
+  bg: #1B0E17
+  bg2: #23121E
+  color: #FDF4F7
+end
+
+style GenUiRubyCard < GenUiDiamondCard
+  bg: #261321
+  border: #FFBC421F
+end
+
+style GenUiRubyHairlineH
+  height: 1
+  bg: #FDF4F714
+end
+
+style GenUiRubyHairlineV
+  width: 1
+  bg: #FDF4F714
+end
+
+style GenUiRubyTitle < GenUiDiamondTitle
+  color: #FFF8FA
+end
+
+style GenUiRubyBody < GenUiDiamondBody
+  color: #EBDCE2
+end
+
+style GenUiRubyMuted < GenUiDiamondMuted
+  color: #AA8B98
+end
+
+style GenUiRubyPrimary < GenUiPrimaryPill
+  bg: #D81159
+  bg2: #FFBC42
+  hover do
+    bg: #E8236A
+    bg2: #FFC75C
+    elevation: lifted
+  end
+  active do
+    bg: #B50D49
+    bg2: #E09F2A
+    elevation: inset
+  end
+end
+
+style GenUiRubySend < GenUiSendCircle
+  bg: #D81159
+  bg2: #FFBC42
+  hover do
+    bg: #E8236A
+    bg2: #FFC75C
+    elevation: lifted
+  end
+  active do
+    bg: #B50D49
+    bg2: #E09F2A
+    elevation: inset
+  end
+end
+
+# ---- Theme 7: Emerald Jade (Coolors Forest Green — Vibrant Dark) ----
+
+style GenUiEmeraldCanvas < GenUiDiamondCanvas
+  bg: #121A17
+  bg2: #16201C
+  color: #ECF4EF
+end
+
+style GenUiEmeraldCard < GenUiDiamondCard
+  bg: #18231F
+  border: #9CC5A120
+end
+
+style GenUiEmeraldHairlineH
+  height: 1
+  bg: #DCE1DE14
+end
+
+style GenUiEmeraldHairlineV
+  width: 1
+  bg: #DCE1DE14
+end
+
+style GenUiEmeraldTitle < GenUiDiamondTitle
+  color: #F4FAF6
+end
+
+style GenUiEmeraldBody < GenUiDiamondBody
+  color: #D7E4DC
+end
+
+style GenUiEmeraldMuted < GenUiDiamondMuted
+  color: #8BA697
+end
+
+style GenUiEmeraldPrimary < GenUiPrimaryPill
+  bg: #216869
+  bg2: #49A078
+  hover do
+    bg: #297B7C
+    bg2: #58B489
+    elevation: lifted
+  end
+  active do
+    bg: #195354
+    bg2: #3A8663
+    elevation: inset
+  end
+end
+
+style GenUiEmeraldSend < GenUiSendCircle
+  bg: #216869
+  bg2: #49A078
+  hover do
+    bg: #297B7C
+    bg2: #58B489
+    elevation: lifted
+  end
+  active do
+    bg: #195354
+    bg2: #3A8663
+    elevation: inset
+  end
+end
+
+# ---- Unified Runtime Theme Resolver (Zero-Overhead Static Style References!) ----
+
+ref GenUiTheme
+  id: i32
+  name: str
+  short_name: str
+  dark: bool
+  canvas: Style
+  card: Style
+  hairline_h: Style
+  hairline_v: Style
+  title: Style
+  body: Style
+  muted: Style
+  primary_btn: Style
+  send_btn: Style
+  accent_argb: u32
+  secondary_argb: u32
+end
+
+fn gen_ui_theme_count() -> i32
+  return 8
+end
+
+fn gen_ui_theme_id(name: str) -> i32
+  if name == "diamond" or name == "light" then return 0
+  elsif name == "cosmic" or name == "dark" then return 1
+  elsif name == "aurora" or name == "prism" then return 2
+  elsif name == "glacial" or name == "ocean" then return 3
+  elsif name == "twilight" or name == "amethyst" then return 4
+  elsif name == "opal" or name == "pastel" then return 5
+  elsif name == "ruby" or name == "solar" then return 6
+  elsif name == "emerald" or name == "jade" then return 7
+  end
+  return 0
+end
+
+fn gen_ui_theme_name(id: i32) -> str
+  let idx = id % 8
+  if idx == 1 then return "Cosmic Sapphire"
+  elsif idx == 2 then return "Aurora Prism"
+  elsif idx == 3 then return "Glacial Sapphire"
+  elsif idx == 4 then return "Twilight Amethyst"
+  elsif idx == 5 then return "Iridescent Opal"
+  elsif idx == 6 then return "Solar Ruby"
+  elsif idx == 7 then return "Emerald Jade"
+  end
+  return "Diamond Light"
+end
+
+fn gen_ui_theme(id: i32) -> GenUiTheme
+  let idx = id % 8
+  if idx == 1 then
+    return GenUiTheme(1, "Cosmic Sapphire", "Cosmic", true,
+      GenUiCosmicCanvas, GenUiCosmicCard, GenUiCosmicHairlineH, GenUiCosmicHairlineV,
+      GenUiCosmicTitle, GenUiCosmicBody, GenUiCosmicMuted,
+      GenUiPrimaryPill, GenUiSendCircle, 0xFF38BDF8, 0xFF2563EB)
+  elsif idx == 2 then
+    return GenUiTheme(2, "Aurora Prism", "Aurora", true,
+      GenUiAuroraCanvas, GenUiAuroraCard, GenUiAuroraHairlineH, GenUiAuroraHairlineV,
+      GenUiAuroraTitle, GenUiAuroraBody, GenUiAuroraMuted,
+      GenUiAuroraPrimary, GenUiAuroraSend, 0xFF4CC9F0, 0xFFF72585)
+  elsif idx == 3 then
+    return GenUiTheme(3, "Glacial Sapphire", "Glacial", false,
+      GenUiGlacialCanvas, GenUiGlacialCard, GenUiGlacialHairlineH, GenUiGlacialHairlineV,
+      GenUiGlacialTitle, GenUiGlacialBody, GenUiGlacialMuted,
+      GenUiGlacialPrimary, GenUiGlacialSend, 0xFF0077B6, 0xFF00B4D8)
+  elsif idx == 4 then
+    return GenUiTheme(4, "Twilight Amethyst", "Twilight", true,
+      GenUiTwilightCanvas, GenUiTwilightCard, GenUiTwilightHairlineH, GenUiTwilightHairlineV,
+      GenUiTwilightTitle, GenUiTwilightBody, GenUiTwilightMuted,
+      GenUiTwilightPrimary, GenUiTwilightSend, 0xFFE0B1CB, 0xFF9F86C0)
+  elsif idx == 5 then
+    return GenUiTheme(5, "Iridescent Opal", "Opal", false,
+      GenUiOpalCanvas, GenUiOpalCard, GenUiOpalHairlineH, GenUiOpalHairlineV,
+      GenUiOpalTitle, GenUiOpalBody, GenUiOpalMuted,
+      GenUiOpalPrimary, GenUiOpalSend, 0xFF0E9AB8, 0xFFF2B5D4)
+  elsif idx == 6 then
+    return GenUiTheme(6, "Solar Ruby", "Ruby", true,
+      GenUiRubyCanvas, GenUiRubyCard, GenUiRubyHairlineH, GenUiRubyHairlineV,
+      GenUiRubyTitle, GenUiRubyBody, GenUiRubyMuted,
+      GenUiRubyPrimary, GenUiRubySend, 0xFFFFBC42, 0xFF73D2DE)
+  elsif idx == 7 then
+    return GenUiTheme(7, "Emerald Jade", "Emerald", true,
+      GenUiEmeraldCanvas, GenUiEmeraldCard, GenUiEmeraldHairlineH, GenUiEmeraldHairlineV,
+      GenUiEmeraldTitle, GenUiEmeraldBody, GenUiEmeraldMuted,
+      GenUiEmeraldPrimary, GenUiEmeraldSend, 0xFF49A078, 0xFF9CC5A1)
+  end
+  return GenUiTheme(0, "Diamond Light", "Diamond", false,
+    GenUiDiamondCanvas, GenUiDiamondCard, GenUiDiamondHairlineH, GenUiDiamondHairlineV,
+    GenUiDiamondTitle, GenUiDiamondBody, GenUiDiamondMuted,
+    GenUiPrimaryPill, GenUiSendCircle, 0xFF2563EB, 0xFF7C3AED)
+end

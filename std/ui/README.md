@@ -5,20 +5,40 @@
 ## Quick Import
 
 ```ruby
-import "std/ui/tokens.gen"
+import "std/ui/themes.gen"
 
 fn main()
+  let th = gen_ui_theme(gen_ui_theme_id("aurora"))
   ui_begin_frame(1280.0, 800.0)
-  ui_panel(GenUiDiamondCanvas) do
-    ui_panel(GenUiDiamondCard) do
-      gen_ui_brand_header("Geodesic", "Local AI Workspace", false)
-      ui_text("Zero-malloc native Flexbox + 2D SDF vector icons.", GenUiDiamondBody)
-      let sent = ui_icon_button("send", "arrow_up", 14.0, GenUiSendCircle)
+  ui_panel(th.canvas) do
+    ui_panel(th.card) do
+      ui_panel(GenUiRow) do
+        ui_icon("geodesic", 18.0, th.accent_argb)
+        ui_text("Geodesic", th.title)
+        ui_text(th.name, th.muted)
+      end
+      ui_text("Zero-malloc native Flexbox + 2D SDF vector icons.", th.body)
+      let sent = ui_icon_button("send", "arrow_up", 14.0, th.send_btn)
     end
   end
   ui_end_frame()
 end
 ```
+
+## Built-in Crystalline 8-Theme Pack (`std/ui/themes.gen`)
+
+`std/ui/themes.gen` exports **8 curated light & dark crystalline palettes** (including 6 Coolors.co trending palettes) with chromatic-adaptive SDF soft-neumorphism and calm 90%-contrast typography:
+
+| ID | Key | Theme | Mode | Signature Accents |
+| :-: | :--- | :--- | :--- | :--- |
+| `0` | `diamond` | **Diamond Light** | Light | `#F3F7FD`, `#2563EB`, `#7C3AED` |
+| `1` | `cosmic` | **Cosmic Sapphire** | Dark | `#0D1528`, `#38BDF8`, `#2563EB` |
+| `2` | `aurora` | **Aurora Prism** *(Coolors Bold Hues)* | Dark | `#100B24`, `#F72585`, `#4361EE`, `#4CC9F0` |
+| `3` | `glacial` | **Glacial Sapphire** *(Coolors Ocean Breeze)* | Light | `#EAF7FC`, `#03045E`, `#0077B6`, `#00B4D8` |
+| `4` | `twilight` | **Twilight Amethyst** *(Coolors Purple Dream)* | Dark | `#17112B`, `#5E548E`, `#9F86C0`, `#E0B1CB` |
+| `5` | `opal` | **Iridescent Opal** *(Coolors Pastel Fantasy)* | Light | `#EFF7F6`, `#7BDFF2`, `#B2F7EF`, `#F2B5D4` |
+| `6` | `ruby` | **Solar Ruby** *(Coolors Sunset Bliss)* | Dark | `#1B0E17`, `#D81159`, `#FFBC42`, `#73D2DE` |
+| `7` | `emerald` | **Emerald Jade** *(Coolors Forest Green)* | Dark | `#121A17`, `#216869`, `#49A078`, `#9CC5A1` |
 
 ## v0.4.2 Capabilities
 

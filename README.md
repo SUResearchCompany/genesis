@@ -8,7 +8,7 @@
 
 [![Version](https://img.shields.io/badge/version-v0.4.2-3B5BFF.svg)](docs/SPEC_v0.4.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-10B981.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-59%20passing-10B981.svg)](tests/integration_tests.rs)
+[![Tests](https://img.shields.io/badge/tests-60%20passing-10B981.svg)](tests/integration_tests.rs)
 
 Genesis (`.gen`) is a statically typed, zero-ceremony systems, simulation, local-AI runtime, and native desktop UI programming language created by **SU Research Company (Systemic Universe)**. It eliminates brace/semicolon/lifetime clutter without giving up deterministic bare-metal control: **first-class Structure-of-Arrays (`soa`)**, **compile-time escape-checked zero-GC `arena` memory regions**, **opt-in sub-millisecond generational GC** (0% tax on kernels), **exact trig-free 3D Cayley `rotor3` rotations**, **unified AVX2 C17 + coalesced GPU CUDA `.cu` `kernel` codegen**, a **canonical 3-address SSA IR**, and **first-class CSS-like `style ... end` native desktop UI (`genesis-ui`)**.
 
@@ -69,7 +69,7 @@ end
 
 ## Native Desktop UI (`genesis-ui` v0.4.2) — Zero Electron, Zero External SDKs
 
-`genesis-ui` (see the modular design-token package in [`std/ui/`](std/ui/README.md)) compiles CSS-like `style ... end` blocks — with single inheritance `< Parent`, `hover`/`active` states, plush wide-blur `elevation: flat | soft | raised | lifted | inset`, diagonal `bg2` gradients, `#RRGGBBAA` alpha hairlines, variable font `weight` (`400`–`700`), `mono: true` (`Consolas`), live `ui_key_char()` input, and **19 zero-asset 2D SDF vector icons** (including the faceted `"geodesic"` hex-crystal polyhedron!) — into **`static const GenStyle` C17 structs** (`0 ns` runtime parsing) and lays out immediate-mode `ui_panel(...) do ... end` trees inside a **zero-malloc frame arena** (`2,002` nested Flexbox widgets laid out in **`48.3 µs/frame` = `20,721 FPS` equivalent**, `0` heap allocations/frame). Programs that don't use UI emit **0 bytes** of UI runtime and link **0 GUI libraries**.
+`genesis-ui` (see the modular design-token & 8-theme Coolors Crystalline package in [`std/ui/`](std/ui/README.md)) compiles CSS-like `style ... end` blocks — with single inheritance `< Parent`, `hover`/`active` states, plush chromatic-adaptive `elevation: flat | soft | raised | lifted | inset`, diagonal `bg2` gradients, `#RRGGBBAA` alpha hairlines, variable font `weight` (`400`–`700`), `mono: true` (`Consolas`), live `ui_key_char()` input, and **19 zero-asset 2D SDF vector icons** (including the faceted `"geodesic"` hex-crystal polyhedron!) — into **`static const GenStyle` C17 structs** (`0 ns` runtime parsing) and lays out immediate-mode `ui_panel(...) do ... end` trees inside a **zero-malloc frame arena** (`2,002` nested Flexbox widgets laid out in **`48.3 µs/frame` = `20,721 FPS` equivalent**, `0` heap allocations/frame). Programs that don't use UI emit **0 bytes** of UI runtime and link **0 GUI libraries**.
 
 ### Crystalline Diamond Light Theme (Built in Genesis v0.4.1)
 <p align="center">

@@ -1171,8 +1171,13 @@ static void gen_ui_raster_neumorphic_rect(
     if (light_t > 1.0f) light_t = 1.0f;
     bool is_light_env = (light_t > 0.5f);
     uint32_t env_ru = (env_col >> 16u) & 0xFFu;
+    uint32_t env_gu = (env_col >> 8u) & 0xFFu;
     uint32_t env_bu = env_col & 0xFFu;
-    bool is_cosmic_sapphire = (!is_light_env && env_bu > env_ru + 14u);
+    uint32_t env_max = env_ru > env_gu ? (env_ru > env_bu ? env_ru : env_bu) : (env_gu > env_bu ? env_gu : env_bu);
+    uint32_t env_min = env_ru < env_gu ? (env_ru < env_bu ? env_ru : env_bu) : (env_gu < env_bu ? env_gu : env_bu);
+    bool is_cosmic_sapphire = (!is_light_env && env_bu > env_ru + 14u && env_gu > env_ru);
+    bool is_chromatic_dark = (!is_light_env && !is_cosmic_sapphire && (env_max - env_min) >= 6u);
+    bool is_tinted_dark = (is_cosmic_sapphire || is_chromatic_dark);
 
     uint32_t bg_r = (bg >> 16u) & 0xFFu;
     uint32_t bg_g = (bg >> 8u) & 0xFFu;
@@ -1203,21 +1208,24 @@ static void gen_ui_raster_neumorphic_rect(
 
         uint32_t light_in_dark = gen_ui_mul_rgb(env_col, 0.72f, 0.78f, 0.88f);
         uint32_t light_in_rim_d = gen_ui_mul_rgb(env_col, 0.68f, 0.74f, 0.85f);
-        uint32_t dark_lip_base = is_cosmic_sapphire ? 0xFF284674u : 0xFF344059u;
-        uint32_t dark_in_light_base = is_cosmic_sapphire ? 0xFF1F3862u : 0xFF2E384Fu;
-        uint32_t dark_rim_light_base = is_cosmic_sapphire ? 0xFF3B66A4u : 0xFF3E4C6Au;
+        uint32_t dark_lip_base = is_cosmic_sapphire ? 0xFF284674u
+            : (is_chromatic_dark ? gen_ui_lerp_rgb(gen_ui_mul_rgb(env_col, 2.3f, 2.3f, 2.3f), 0xFFFFFFFFu, 0.08f) : 0xFF344059u);
+        uint32_t dark_in_light_base = is_cosmic_sapphire ? 0xFF1F3862u
+            : (is_chromatic_dark ? gen_ui_lerp_rgb(gen_ui_mul_rgb(env_col, 2.0f, 2.0f, 2.0f), 0xFFFFFFFFu, 0.05f) : 0xFF2E384Fu);
+        uint32_t dark_rim_light_base = is_cosmic_sapphire ? 0xFF3B66A4u
+            : (is_chromatic_dark ? gen_ui_lerp_rgb(gen_ui_mul_rgb(env_col, 2.8f, 2.8f, 2.8f), 0xFFFFFFFFu, 0.16f) : 0xFF3E4C6Au);
         uint32_t outer_lip_col = gen_ui_lerp_rgb(dark_lip_base, 0xFFFFFFFFu, light_t);
-        float outer_lip_a = (is_cosmic_sapphire ? 0.34f : 0.48f) * (1.0f - light_t) + 0.70f * light_t;
+        float outer_lip_a = (is_tinted_dark ? 0.34f : 0.48f) * (1.0f - light_t) + 0.70f * light_t;
         uint32_t in_dark_col = gen_ui_lerp_rgb(0xFF04060Au, light_in_dark, light_t);
         uint32_t in_light_col = gen_ui_lerp_rgb(dark_in_light_base, 0xFFFFFFFFu, light_t);
         uint32_t rim_dark_col = gen_ui_lerp_rgb(0xFF020306u, light_in_rim_d, light_t);
         uint32_t rim_light_col = gen_ui_lerp_rgb(dark_rim_light_base, 0xFFFFFFFFu, light_t);
-        float dark_peak = (is_cosmic_sapphire ? (0.48f + 0.08f * dscale) : (0.72f + 0.10f * dscale)) * (1.0f - light_t)
+        float dark_peak = (is_tinted_dark ? (0.48f + 0.08f * dscale) : (0.72f + 0.10f * dscale)) * (1.0f - light_t)
                         + (0.28f + 0.10f * dscale) * light_t;
-        float light_peak = (is_cosmic_sapphire ? (0.26f + 0.06f * dscale) : (0.44f + 0.08f * dscale)) * (1.0f - light_t)
+        float light_peak = (is_tinted_dark ? (0.26f + 0.06f * dscale) : (0.44f + 0.08f * dscale)) * (1.0f - light_t)
                          + (0.65f + 0.10f * dscale) * light_t;
-        float rim_dark_a = (is_cosmic_sapphire ? 0.38f : 0.52f) * (1.0f - light_t) + 0.28f * light_t;
-        float rim_light_a = (is_cosmic_sapphire ? 0.26f : 0.42f) * (1.0f - light_t) + 0.68f * light_t;
+        float rim_dark_a = (is_tinted_dark ? 0.38f : 0.52f) * (1.0f - light_t) + 0.28f * light_t;
+        float rim_light_a = (is_tinted_dark ? 0.26f : 0.42f) * (1.0f - light_t) + 0.68f * light_t;
         uint32_t fallback_floor = is_light_env ? 0xFFE3ECF9u : 0xFF0F131Bu;
 
         for (int32_t py = y0; py < y1; ++py) {
@@ -1315,7 +1323,7 @@ static void gen_ui_raster_neumorphic_rect(
     if (light_t > 0.01f) {
         /* Plush Wide-Blur Crystalline Soft-Neumorphism (Diamond Light):
            Airy 18-26px gentle sapphire-slate falloff + luminous pure-white top sheen */
-        uint32_t env_sapphire_ds = gen_ui_mul_rgb(env_col, 0.50f, 0.58f, 0.74f);
+        uint32_t env_sapphire_ds = gen_ui_mul_rgb(env_col, 0.54f, 0.60f, 0.72f);
         uint32_t light_ds_col = env_sapphire_ds;
         float light_ds_a = is_soft ? 0.16f : (is_lifted ? 0.30f : 0.23f);
         float light_hl_a = is_soft ? 0.72f : (is_lifted ? 0.88f : 0.80f);
@@ -1362,6 +1370,19 @@ static void gen_ui_raster_neumorphic_rect(
         bev_hi_col = 0xFFB4D7FFu;
         bev_hi = is_soft ? 0.18f : (is_lifted ? 0.28f : 0.22f);
         bev_lo_col = 0xFF020610u;
+        bev_lo = 0.22f;
+        dome = is_soft ? 2.5f : (is_lifted ? 5.0f : 3.5f);
+    } else if (is_chromatic_dark) {
+        /* Chromatic Crystalline Dark (Aurora Prism, Twilight Amethyst, Solar Ruby, Emerald Jade):
+           Hue-matched glass specular rim + deep jewel ambient shadow (never mismatched cold blue!) */
+        float lift_m = is_lifted ? 2.65f : 2.20f;
+        hl_col = gen_ui_lerp_rgb(gen_ui_mul_rgb(env_col, lift_m, lift_m, lift_m), 0xFFFFFFFFu, 0.08f);
+        hl_alpha = is_soft ? 0.24f : (is_lifted ? 0.42f : 0.32f);
+        ds_col = gen_ui_mul_rgb(env_col, 0.24f, 0.24f, 0.24f);
+        ds_alpha = is_soft ? 0.62f : (is_lifted ? 0.80f : 0.70f);
+        bev_hi_col = gen_ui_lerp_rgb(gen_ui_mul_rgb(env_col, 3.0f, 3.0f, 3.0f), 0xFFFFFFFFu, 0.65f);
+        bev_hi = is_soft ? 0.18f : (is_lifted ? 0.28f : 0.22f);
+        bev_lo_col = gen_ui_mul_rgb(env_col, 0.18f, 0.18f, 0.18f);
         bev_lo = 0.22f;
         dome = is_soft ? 2.5f : (is_lifted ? 5.0f : 3.5f);
     }

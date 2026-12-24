@@ -138,6 +138,9 @@ impl<'a> CCodegen<'a> {
         if self.program.uses_gc {
             self.emit_gc_runtime_header();
         }
+        if self.program.uses_ui {
+            self.line("struct GenStyle;");
+        }
         self.emit_structs();
         if self.program.uses_gc {
             self.emit_ref_structs_and_gc_impl();
@@ -2892,7 +2895,7 @@ pub fn c_type(ty: &Type) -> String {
         Type::Void => "void".to_string(),
         Type::Str => "const char*".to_string(),
         Type::Bytes => "GenBytes*".to_string(),
-        Type::Style => "const GenStyle*".to_string(),
+        Type::Style => "const struct GenStyle*".to_string(),
         Type::List(_) => "GenList*".to_string(),
         Type::Vec3 => "GenVec3".to_string(),
         Type::Ball3 => "GenBall3".to_string(),

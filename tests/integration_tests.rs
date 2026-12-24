@@ -1922,6 +1922,70 @@ end
     assert!(stdout.contains("STREAM_IO_OK sz=64"), "stdout: {}", stdout);
 }
 
+#[test]
+fn test_v042_std_ui_coolors_8_themes() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v042_themes_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let themes_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("std")
+        .join("ui")
+        .join("themes.gen");
+    let themes_escaped = themes_path.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+import "{themes}"
+
+fn main()
+  assert gen_ui_theme_count() == 8
+  assert gen_ui_theme_id("aurora") == 2
+  assert gen_ui_theme_id("glacial") == 3
+  assert gen_ui_theme_id("twilight") == 4
+  assert gen_ui_theme_id("opal") == 5
+  assert gen_ui_theme_id("ruby") == 6
+  assert gen_ui_theme_id("emerald") == 7
+  for i in 0..8 do
+    let th = gen_ui_theme(i)
+    assert str_len(th.name) > 4
+    ui_begin_frame(320.0, 200.0)
+    ui_panel(th.canvas) do
+      ui_panel(th.card) do
+        ui_icon("geodesic", 18.0, th.accent_argb)
+        ui_text(th.name, th.title)
+        let _s = ui_icon_button("send", "arrow_up", 14.0, th.send_btn)
+      end
+    end
+    ui_end_frame()
+  end
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("THEMES8_OK count=", gen_ui_theme_count())
+end
+"#,
+        themes = themes_escaped,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, true);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("THEMES8_OK count=8"), "stdout: {}", stdout);
+    let bytes = fs::read(&tmp_bmp).expect("read themes bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    // Last frame rendered was Emerald Jade (id=7, dark forest canvas #121A17 -> G > R and G > B)
+    let w: usize = 320;
+    let h: usize = 200;
+    let stride = (w * 3 + 3) & !3;
+    let off = 54 + (h - 1 - 190) * stride + 300 * 3;
+    let b = bytes[off];
+    let g = bytes[off + 1];
+    let r = bytes[off + 2];
+    assert!(g > r && g >= b, "expected Emerald Jade green-dominant dark canvas, got R={} G={} B={}", r, g, b);
+}
+
+
 
 
 

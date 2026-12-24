@@ -6,9 +6,9 @@
 
 **Lua/Ruby readability at bare-metal C++/Rust & CUDA speed, built for humans and AI agents.**
 
-[![Version](https://img.shields.io/badge/version-v0.4.2-3B5BFF.svg)](docs/SPEC_v0.4.md)
+[![Version](https://img.shields.io/badge/version-v0.5.0-3B5BFF.svg)](docs/SPEC_v0.5.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-10B981.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-60%20passing-10B981.svg)](tests/integration_tests.rs)
+[![Tests](https://img.shields.io/badge/tests-67%20passing-10B981.svg)](tests/integration_tests.rs)
 
 Genesis (`.gen`) is a statically typed, zero-ceremony systems, simulation, local-AI runtime, and native desktop UI programming language created by **SU Research Company (Systemic Universe)**. It eliminates brace/semicolon/lifetime clutter without giving up deterministic bare-metal control: **first-class Structure-of-Arrays (`soa`)**, **compile-time escape-checked zero-GC `arena` memory regions**, **opt-in sub-millisecond generational GC** (0% tax on kernels), **exact trig-free 3D Cayley `rotor3` rotations**, **unified AVX2 C17 + coalesced GPU CUDA `.cu` `kernel` codegen**, a **canonical 3-address SSA IR**, and **first-class CSS-like `style ... end` native desktop UI (`genesis-ui`)**.
 
@@ -67,11 +67,16 @@ end
 
 ---
 
-## Native Desktop UI (`genesis-ui` v0.4.2) — Zero Electron, Zero External SDKs
+## Native Desktop UI (`genesis-ui` v0.5) — Modern HTML + CSS Parity, Zero Electron
 
-`genesis-ui` (see the modular design-token & 8-theme Coolors Crystalline package in [`std/ui/`](std/ui/README.md)) compiles CSS-like `style ... end` blocks — with single inheritance `< Parent`, `hover`/`active` states, plush chromatic-adaptive `elevation: flat | soft | raised | lifted | inset`, diagonal `bg2` gradients, `#RRGGBBAA` alpha hairlines, variable font `weight` (`400`–`700`), `mono: true` (`Consolas`), live `ui_key_char()` input, and **19 zero-asset 2D SDF vector icons** (including the faceted `"geodesic"` hex-crystal polyhedron!) — into **`static const GenStyle` C17 structs** (`0 ns` runtime parsing) and lays out immediate-mode `ui_panel(...) do ... end` trees inside a **zero-malloc frame arena** (`2,002` nested Flexbox widgets laid out in **`48.3 µs/frame` = `20,721 FPS` equivalent**, `0` heap allocations/frame). Programs that don't use UI emit **0 bytes** of UI runtime and link **0 GUI libraries**.
+`genesis-ui` (with the super-modular [`std/ui/`](std/ui/README.md) package: `tokens.gen`, 8-theme Coolors `themes.gen`, `layout.gen`, and 13 semantic HTML widgets in `components.gen`) delivers **modern HTML + CSS parity** at bare-metal speed — **multi-mixin style composition (`style Card : Base, Glass, PaddedLg`)**, **CSS Grid (`display: grid`, `grid_cols`)**, **`flex_wrap`**, **automatic multi-line word wrapping (`wrap: true`)**, **per-side borders (`border_t/r/b/l`)**, **`overflow: scroll` clipping + `WM_MOUSEWHEEL`**, **`position: absolute` + `z_index` layering**, **separable frosted-glass `backdrop_blur`**, **`opacity`**, **`gradient_angle`**, custom **`shadow_*`**, and **27 zero-asset 2D SDF vector icons** — all compiled at build time into `static const GenStyle` C17 structs (`0 ns` CSS parsing, `0` heap allocs/frame). Programs that don't use UI emit **0 bytes** of UI runtime and link **0 GUI libraries**.
 
-### Crystalline Diamond Light Theme (Built in Genesis v0.4.1)
+### Modern HTML + CSS Parity Showcase (`examples/ui_html_css_parity.gen --release -- --window`, 1440×900, 206 nodes laid out in 69.8 µs!)
+<p align="center">
+  <img src="assets/genesis_ui_v05_parity.png" alt="Genesis-UI v0.5 Modern HTML+CSS Parity Showcase (CSS Grid, Backdrop Blur, Scroll Clip, Controls)" width="96%" />
+</p>
+
+### Crystalline Diamond Light Theme (Built in Genesis)
 <p align="center">
   <img src="assets/genesis_ui_crystalline.png" alt="Genesis-UI Crystalline Diamond Native Win32 Desktop App" width="96%" />
 </p>
@@ -180,22 +185,22 @@ genesis-lang/
 │   ├── ir.rs             # Canonical 3-address SSA IR + constant fold / CSE / DCE optimizer
 │   ├── codegen_c.rs      # C17 + AVX2 SROA + GenArena + optional GenGC code generator
 │   ├── codegen_cuda.rs   # Coalesced GPU CUDA (.cu) kernel + launcher code generator
-│   ├── ui_runtime.rs     # Zero-malloc Flexbox solver + SDF Obsidian Neumorphism + Win32 ClearType
+│   ├── ui_runtime.rs     # Zero-malloc Flexbox/CSS Grid solver + SDF + Backdrop Blur + Win32 ClearType
 │   └── main.rs           # CLI driver & automatic MSVC / clang / gcc native build orchestration
-├── std/ui/               # Modular `genesis-ui` v0.4.2 design tokens (`tokens.gen`) & guide
+├── std/ui/               # Super-modular `genesis-ui` v0.5 (`tokens`, `themes`, `layout`, `components`, `README`)
 ├── examples/             # Particles SoA, N-Body CUDA, Cayley Rotor physics, GC stress, Q4_0 MatVec, UI apps
 ├── benchmarks/vs_cpp_rust/ # Reproducible Genesis vs Rust vs C++17 CPU benchmark harness
-├── docs/                 # Versioned specifications: SPEC_v0.1.md .. SPEC_v0.4.md
+├── docs/                 # Versioned specifications: SPEC_v0.1.md .. SPEC_v0.5.md
 ├── assets/               # Brand banner & rendered native Win32 UI screenshots
-└── tests/integration_tests.rs # 59 end-to-end compiler, safety, GC, CUDA, streaming I/O, and UI tests
+└── tests/integration_tests.rs # 67 end-to-end compiler, safety, GC, CUDA, streaming I/O, and HTML+CSS UI tests
 ```
 
 ---
 
-## Current Status (`v0.4.2`) & Roadmap
+## Current Status (`v0.5.0`) & Roadmap
 
-**What works today (honestly & verified by 59 automated tests):**
-- Complete front-end, static type/escape/style checker, SSA IR optimizer, standalone C17 backend (auto-building with MSVC on Windows and `clang`/`gcc` on POSIX), coalesced CUDA `.cu` emission, optional generational GC, and native Win32 + headless BMP `genesis-ui`.
+**What works today (honestly & verified by 67 automated tests):**
+- Complete front-end, static type/escape/style checker, SSA IR optimizer, standalone C17 backend (auto-building with MSVC on Windows and `clang`/`gcc` on POSIX), coalesced CUDA `.cu` emission, optional generational GC, and native Win32 + headless BMP `genesis-ui` v0.5 (CSS Grid, multi-mixin styles, backdrop blur, scroll clipping, word-wrap, z-index, and `std/ui/`).
 - **Current limitations:** Native interactive UI windows currently target Win32 (`user32`/`gdi32`) with CPU SDF + ClearType rendering (headless `.bmp` and core C17 programs are portable to POSIX). There is no package manager, generics beyond `list[T]`, closures, or direct LLVM/Cranelift codegen yet.
 
 **Roadmap:**
@@ -211,5 +216,6 @@ genesis-lang/
 - [`docs/SPEC_v0.2.md`](docs/SPEC_v0.2.md) — `vec3`, `ball3`, Cayley `rotor3`, fast rational math, `settle`, `topk_select`, SROA
 - [`docs/SPEC_v0.3.md`](docs/SPEC_v0.3.md) — Hybrid zero-GC arena + sub-ms generational GC, `u8`/bitwise, File I/O, imports
 - [`docs/SPEC_v0.4.md`](docs/SPEC_v0.4.md) — `genesis-ui`: `style ... end`, Flexbox, Obsidian Neumorphism `elevation`, Win32 renderer
+- [`docs/SPEC_v0.5.md`](docs/SPEC_v0.5.md) — `genesis-ui` v0.5: Modern HTML+CSS parity (CSS Grid, multi-mixin styles, backdrop blur, z-index, scroll clip, word-wrap) & modular `std/ui/`
 
 Licensed under the [MIT License](LICENSE) — Copyright © 2026 **SU Research Company (Systemic Universe)**.

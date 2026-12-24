@@ -1143,7 +1143,13 @@ static void gen_list_push(GenList* l, const void* elem) {
     }
 }
 
-/* ---- File I/O (64-bit Streaming Ready) & CLI Args ---- */
+/* ---- File I/O (64-bit Streaming Ready), Host Exec & CLI Args ---- */
+static int32_t gen_exec_cmd(GenStr* cmd) {
+    if (!cmd || !cmd->data) return -1;
+    fflush(stdout);
+    return (int32_t)system(cmd->data);
+}
+
 static int64_t gen_file_size(GenStr* path) {
     if (!path || !path->data) return -1;
     FILE* f = fopen(path->data, "rb");
@@ -2800,6 +2806,10 @@ static GenStr* gen_arg_get(int32_t idx) {
                         self.format_expr(&args[1]),
                         self.format_expr(&args[2])
                     ),
+                    BuiltinKind::ExecCmd => format!(
+                        "gen_exec_cmd({})",
+                        self.format_expr(&args[0])
+                    ),
                     BuiltinKind::ArgCount => "((int32_t)_gen_argc)".to_string(),
                     BuiltinKind::ArgGet => {
                         format!("gen_arg_get((int32_t)({}))", self.format_expr(&args[0]))
@@ -2871,6 +2881,34 @@ static GenStr* gen_arg_get(int32_t idx) {
                     ),
                     BuiltinKind::UiRenderBmp => {
                         format!("gen_ui_render_bmp({})", self.format_cstr(&args[0]))
+                    }
+                    BuiltinKind::UiScrollBegin => format!(
+                        "gen_ui_scroll_begin({}, {})",
+                        self.format_cstr(&args[0]),
+                        self.format_expr(&args[1])
+                    ),
+                    BuiltinKind::UiScrollEnd => "gen_ui_scroll_end()".to_string(),
+                    BuiltinKind::UiSetScroll => format!(
+                        "gen_ui_set_scroll({}, (float)({}))",
+                        self.format_cstr(&args[0]),
+                        self.format_expr(&args[1])
+                    ),
+                    BuiltinKind::UiGetScroll => {
+                        format!("gen_ui_get_scroll({})", self.format_cstr(&args[0]))
+                    }
+                    BuiltinKind::UiSlider => format!(
+                        "gen_ui_slider({}, (float)({}), {}, (uint32_t)({}), (uint32_t)({}))",
+                        self.format_cstr(&args[0]),
+                        self.format_expr(&args[1]),
+                        self.format_expr(&args[2]),
+                        self.format_expr(&args[3]),
+                        self.format_expr(&args[4])
+                    ),
+                    BuiltinKind::UiMouseX => "gen_ui_mouse_x()".to_string(),
+                    BuiltinKind::UiMouseY => "gen_ui_mouse_y()".to_string(),
+                    BuiltinKind::UiMouseDown => "gen_ui_mouse_down()".to_string(),
+                    BuiltinKind::UiIsHovered => {
+                        format!("gen_ui_is_hovered({})", self.format_cstr(&args[0]))
                     }
                     BuiltinKind::Print
                     | BuiltinKind::Println
@@ -2961,27 +2999,62 @@ pub fn c_escape(s: &str) -> String {
 
 fn format_style_props_c(p: &ResolvedStyleProps) -> String {
     format!(
-        "{{ {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}, {}, {}, {}, {}, {}, 0x{:08X}u, 0x{:08X}u, 0x{:08X}u, {}, 0x{:08X}u, {}, {} }}",
+        "{{ {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}u, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0x{:08X}u, 0x{:08X}u, 0x{:08X}u, {}, {}, {}, {}, 0x{:08X}u, {}, {}, {}, {}, {}, {}, {}, {}, {}, 0x{:08X}u }}",
         p.layout,
         p.align,
         p.justify,
         if p.bold { 1 } else { 0 },
         if p.mono { 1 } else { 0 },
         p.elevation,
+        p.display,
+        if p.flex_wrap { 1 } else { 0 },
+        p.overflow,
+        p.position,
+        p.pos_mask,
+        p.text_align,
+        if p.wrap { 1 } else { 0 },
+        p.border_mask,
         p.font_weight,
+        p.grid_cols,
+        p.z_index,
         format_c_float(p.gap as f64, true),
-        format_c_float(p.pad_x as f64, true),
-        format_c_float(p.pad_y as f64, true),
+        format_c_float(p.pad_t as f64, true),
+        format_c_float(p.pad_r as f64, true),
+        format_c_float(p.pad_b as f64, true),
+        format_c_float(p.pad_l as f64, true),
+        format_c_float(p.margin_t as f64, true),
+        format_c_float(p.margin_r as f64, true),
+        format_c_float(p.margin_b as f64, true),
+        format_c_float(p.margin_l as f64, true),
         format_c_float(p.width as f64, true),
         format_c_float(p.height as f64, true),
+        format_c_float(p.min_w as f64, true),
+        format_c_float(p.max_w as f64, true),
+        format_c_float(p.min_h as f64, true),
+        format_c_float(p.max_h as f64, true),
         format_c_float(p.grow as f64, true),
+        format_c_float(p.top as f64, true),
+        format_c_float(p.right as f64, true),
+        format_c_float(p.bottom as f64, true),
+        format_c_float(p.left as f64, true),
         p.bg,
         p.bg2,
         p.color,
-        format_c_float(p.border_width as f64, true),
+        format_c_float(p.border_t as f64, true),
+        format_c_float(p.border_r as f64, true),
+        format_c_float(p.border_b as f64, true),
+        format_c_float(p.border_l as f64, true),
         p.border_color,
         format_c_float(p.radius as f64, true),
         format_c_float(p.font_size as f64, true),
+        format_c_float(p.line_height as f64, true),
+        format_c_float(p.opacity as f64, true),
+        format_c_float(p.gradient_angle as f64, true),
+        format_c_float(p.backdrop_blur as f64, true),
+        format_c_float(p.shadow_x as f64, true),
+        format_c_float(p.shadow_y as f64, true),
+        format_c_float(p.shadow_blur as f64, true),
+        p.shadow_color,
     )
 }
 

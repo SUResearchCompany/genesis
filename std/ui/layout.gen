@@ -1,0 +1,199 @@
+# genesis-ui v0.5 — Composable CSS Layout Primitives (`std/ui/layout.gen`)
+# Import directly: `import "std/ui/layout.gen"` (re-exports `themes.gen` & `tokens.gen`)
+#
+# Provides HTML/CSS-equivalent layout containers usable both as `ui_panel(Style) do ... end`
+# and as functional open/close helpers (`ui_vstack`, `ui_hstack`, `ui_grid`, `ui_center`,
+# `ui_divider`, `ui_scroll_box`, `ui_overlay_card`):
+#   - Flexbox vertical/horizontal stacks & flex-wrapping chip bars (`flex_wrap: true`)
+#   - True CSS Grid (`display: grid`, `grid_cols: 2 | 3 | 4`) with automatic equal-height rows
+#   - Scrollable clipped viewports (`overflow: scroll` + Win32 `WM_MOUSEWHEEL` + scrollbar thumb)
+#   - Floating frosted-glass overlays (`position: absolute`, `z_index`, `backdrop_blur`)
+
+import "themes.gen"
+
+# ---- Stack & Flex Utility Styles ----
+
+style UiVStack
+  display: flex
+  layout: col
+  align: stretch
+  gap: 10
+end
+
+style UiVStackSm < UiVStack
+  gap: 6
+end
+
+style UiVStackLg < UiVStack
+  gap: 16
+end
+
+style UiHStack
+  display: flex
+  layout: row
+  align: center
+  justify: start
+  gap: 10
+end
+
+style UiHStackBetween < UiHStack
+  justify: space_between
+end
+
+style UiHStackWrap
+  display: flex
+  layout: row
+  align: start
+  flex_wrap: true
+  gap: 8
+end
+
+style UiCenterBox
+  display: flex
+  layout: col
+  align: center
+  justify: center
+  grow: 1
+end
+
+style UiBlock
+  display: block
+  gap: 8
+end
+
+# ---- CSS Grid Utility Styles ----
+
+style UiGrid2
+  display: grid
+  grid_cols: 2
+  align: stretch
+  gap: 16
+end
+
+style UiGrid3
+  display: grid
+  grid_cols: 3
+  align: stretch
+  gap: 16
+end
+
+style UiGrid4
+  display: grid
+  grid_cols: 4
+  align: stretch
+  gap: 14
+end
+
+# ---- Scrollable Clipped Containers ----
+
+style UiScrollBoxLight
+  display: flex
+  layout: col
+  align: stretch
+  overflow: scroll
+  gap: 8
+  pad_t: 12
+  pad_r: 18
+  pad_b: 12
+  pad_l: 12
+  bg: #F8FBFF
+  border: 1 #0F172A14
+  radius: 12
+  elevation: inset
+end
+
+style UiScrollBoxDark < UiScrollBoxLight
+  bg: #0E172C
+  border: 1 #B4D7FF1A
+end
+
+# ---- Floating Frosted-Glass Overlay Mixins ----
+
+style UiGlassSurfaceLight
+  bg: #FFFFFFBA
+  bg2: #EDF4FFB2
+  gradient_angle: 145
+  border: 1.5 #FFFFFFEB
+  radius: 16
+  backdrop_blur: 14
+  shadow_x: 0
+  shadow_y: 16
+  shadow_blur: 32
+  shadow_color: #0F172A38
+end
+
+style UiGlassSurfaceDark
+  bg: #141F3ABC
+  bg2: #1B294BB4
+  gradient_angle: 145
+  border: 1.5 #B4D7FF36
+  radius: 16
+  backdrop_blur: 14
+  shadow_x: 0
+  shadow_y: 18
+  shadow_blur: 36
+  shadow_color: #02061275
+end
+
+style UiOverlayCardLight : UiVStack, UiGlassSurfaceLight
+  position: absolute
+  right: 28
+  bottom: 28
+  width: 360
+  pad: 18 20
+  gap: 10
+  z_index: 100
+end
+
+style UiOverlayCardDark : UiVStack, UiGlassSurfaceDark
+  position: absolute
+  right: 28
+  bottom: 28
+  width: 360
+  pad: 18 20
+  gap: 10
+  z_index: 100
+end
+
+# ---- Functional Layout Open/Close Helpers ----
+# Pair with `ui_end()` (or `ui_scroll_end()` for `ui_scroll_box`), or use the styles directly in `ui_panel(...) do ... end`.
+
+fn ui_vstack(st: Style)
+  ui_begin(st)
+end
+
+fn ui_hstack(st: Style)
+  ui_begin(st)
+end
+
+fn ui_grid(cols: i32)
+  if cols == 2 then
+    ui_begin(UiGrid2)
+  elsif cols == 4 then
+    ui_begin(UiGrid4)
+  else
+    ui_begin(UiGrid3)
+  end
+end
+
+fn ui_center()
+  ui_begin(UiCenterBox)
+end
+
+fn ui_divider(th: GenUiTheme)
+  ui_panel(th.hairline_h) do
+  end
+end
+
+fn ui_vdivider(th: GenUiTheme)
+  ui_panel(th.hairline_v) do
+  end
+end
+
+fn ui_scroll_box(id: str, st: Style)
+  ui_scroll_begin(id, st)
+end
+
+fn ui_overlay_card(st: Style)
+  ui_begin(st)
+end

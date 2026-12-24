@@ -1,0 +1,1036 @@
+# genesis-ui v0.5 — Semantic HTML-Equivalent Native UI Components (`std/ui/components.gen`)
+# Import directly: `import "std/ui/components.gen"` (re-exports `layout.gen`, `themes.gen`, `tokens.gen`)
+#
+# Demonstrates multi-mixin style composition (`style X : Base, MixinA, MixinB`),
+# per-side borders (`border_b`, `border_l`), multi-line word wrapping (`wrap: true`),
+# interactive sliders, toggles, checkboxes, chips, tabs, input boxes, code panels, alerts & avatars.
+
+import "layout.gen"
+
+# ---- Reusable Mixins (CSS Utility-Class Style Composition!) ----
+
+style MixinPaddedMd
+  pad: 14 16
+end
+
+style MixinPaddedLg
+  pad: 18 20
+end
+
+style MixinRoundedPill
+  radius: 999
+end
+
+style MixinWrapProse
+  wrap: true
+  line_height: 1.48
+end
+
+style UiProseLight : GenUiDiamondBody, MixinWrapProse
+  font_size: 12.5
+end
+
+style UiProseDark : GenUiCosmicBody, MixinWrapProse
+  font_size: 12.5
+end
+
+style UiProseMutedLight : GenUiDiamondMuted, MixinWrapProse
+  font_size: 12
+end
+
+style UiProseMutedDark : GenUiCosmicMuted, MixinWrapProse
+  font_size: 12
+end
+
+# ---- Card Styles ----
+
+style UiCardHeadRow : UiHStackBetween
+  pad_b: 8
+  border_b: 1 #0F172A12
+end
+
+style UiCardHeadRowDark : UiHStackBetween
+  pad_b: 8
+  border_b: 1 #FFFFFF16
+end
+
+# ---- Badges (Semantic Status Pills) ----
+
+style UiBadgeBase : MixinRoundedPill
+  layout: row
+  align: center
+  justify: center
+  pad: 3 10
+  font_size: 11
+  weight: semibold
+end
+
+style UiBadgeInfoLight : UiBadgeBase
+  bg: #DBEAFE
+  border: 1 #2563EB28
+  color: #1D4ED8
+end
+
+style UiBadgeInfoDark : UiBadgeBase
+  bg: #1E3A5F
+  border: 1 #38BDF840
+  color: #7DD3FC
+end
+
+style UiBadgeSuccessLight : UiBadgeBase
+  bg: #DCFCE7
+  border: 1 #16A34A28
+  color: #15803D
+end
+
+style UiBadgeSuccessDark : UiBadgeBase
+  bg: #12382B
+  border: 1 #34D39940
+  color: #6EE7B7
+end
+
+style UiBadgeWarnLight : UiBadgeBase
+  bg: #FEF3C7
+  border: 1 #D9770630
+  color: #B45309
+end
+
+style UiBadgeWarnDark : UiBadgeBase
+  bg: #3E2A10
+  border: 1 #FBBF2445
+  color: #FCD34D
+end
+
+style UiBadgeDangerLight : UiBadgeBase
+  bg: #FEE2E2
+  border: 1 #DC262628
+  color: #B91C1C
+end
+
+style UiBadgeDangerDark : UiBadgeBase
+  bg: #3F1622
+  border: 1 #F8717140
+  color: #FCA5A5
+end
+
+style UiBadgeNeutralLight : UiBadgeBase
+  bg: #E8EFFA
+  border: 1 #0F172A14
+  color: #334155
+end
+
+style UiBadgeNeutralDark : UiBadgeBase
+  bg: #1D2B4A
+  border: 1 #B4D7FF22
+  color: #CBD5E1
+end
+
+# ---- Interactive Chips (Filter / Tag Pills) ----
+
+style UiChipLight : MixinRoundedPill
+  layout: row
+  align: center
+  justify: center
+  pad: 5 12
+  bg: #FFFFFF
+  border: 1 #0F172A18
+  color: #334155
+  font_size: 12
+  weight: medium
+  elevation: soft
+  hover do
+    bg: #F0F6FF
+    border: 1 #2563EB50
+    color: #1D4ED8
+    elevation: lifted
+  end
+  active do
+    bg: #E0ECFF
+    elevation: inset
+  end
+end
+
+style UiChipSelectedLight : UiChipLight
+  bg: #2563EB
+  bg2: #5B4CE6
+  gradient_angle: 120
+  border: 0
+  color: #FFFFFF
+  weight: semibold
+  hover do
+    bg: #3270F4
+    bg2: #6B5CF0
+    color: #FFFFFF
+    elevation: lifted
+  end
+end
+
+style UiChipDark : MixinRoundedPill
+  layout: row
+  align: center
+  justify: center
+  pad: 5 12
+  bg: #172340
+  border: 1 #B4D7FF24
+  color: #CBD5E1
+  font_size: 12
+  weight: medium
+  elevation: soft
+  hover do
+    bg: #1E2E52
+    border: 1 #38BDF860
+    color: #F8FAFC
+    elevation: lifted
+  end
+  active do
+    bg: #0F182E
+    elevation: inset
+  end
+end
+
+style UiChipSelectedDark : UiChipDark
+  bg: #2563EB
+  bg2: #7C3AED
+  gradient_angle: 120
+  border: 0
+  color: #FFFFFF
+  weight: semibold
+  hover do
+    bg: #3270F4
+    bg2: #8B5CF6
+    color: #FFFFFF
+    elevation: lifted
+  end
+end
+
+# ---- Semantic Buttons ----
+
+style UiBtnSecondaryLight
+  layout: row
+  align: center
+  justify: center
+  pad: 8 14
+  bg: #FFFFFF
+  border: 1 #0F172A18
+  color: #1E293B
+  radius: 9
+  font_size: 12.5
+  weight: medium
+  elevation: soft
+  hover do
+    bg: #F8FBFF
+    border: 1 #2563EB55
+    color: #1D4ED8
+    elevation: lifted
+  end
+  active do
+    bg: #EAF1FC
+    elevation: inset
+  end
+end
+
+style UiBtnSecondaryDark < UiBtnSecondaryLight
+  bg: #172340
+  border: 1 #B4D7FF22
+  color: #E2E8F0
+  hover do
+    bg: #1E2E52
+    border: 1 #38BDF855
+    color: #FFFFFF
+    elevation: lifted
+  end
+  active do
+    bg: #0F172A
+    elevation: inset
+  end
+end
+
+style UiBtnGhostLight
+  layout: row
+  align: center
+  justify: center
+  pad: 7 12
+  bg: transparent
+  color: #475569
+  radius: 8
+  font_size: 12.5
+  weight: medium
+  hover do
+    bg: #0F172A0D
+    color: #0F172A
+  end
+  active do
+    bg: #0F172A16
+  end
+end
+
+style UiBtnGhostDark < UiBtnGhostLight
+  color: #94A3B8
+  hover do
+    bg: #FFFFFF12
+    color: #F8FAFC
+  end
+  active do
+    bg: #FFFFFF1E
+  end
+end
+
+style UiBtnDanger
+  layout: row
+  align: center
+  justify: center
+  pad: 8 14
+  bg: #DC2626
+  bg2: #E11D48
+  gradient_angle: 135
+  color: #FFFFFF
+  radius: 9
+  font_size: 12.5
+  weight: semibold
+  elevation: soft
+  hover do
+    bg: #EF4444
+    bg2: #F43F5E
+    elevation: lifted
+  end
+  active do
+    bg: #B91C1C
+    elevation: inset
+  end
+end
+
+# ---- Interactive Toggle Switch ----
+
+style UiToggleTrackOffLight
+  layout: row
+  align: center
+  justify: start
+  width: 40
+  height: 22
+  pad: 2 3
+  bg: #CBD5E1
+  radius: 11
+  elevation: inset
+end
+
+style UiToggleTrackOffDark < UiToggleTrackOffLight
+  bg: #1F2E4F
+end
+
+style UiToggleTrackOn
+  layout: row
+  align: center
+  justify: end
+  width: 40
+  height: 22
+  pad: 2 3
+  bg: #2563EB
+  bg2: #6366F1
+  gradient_angle: 90
+  radius: 11
+  elevation: soft
+end
+
+style UiToggleKnob
+  width: 16
+  height: 16
+  bg: #FFFFFF
+  radius: 8
+  elevation: soft
+end
+
+style UiToggleHitBtn
+  layout: row
+  align: center
+  justify: start
+  pad: 4 6
+  bg: transparent
+  color: #00000000
+  radius: 8
+  hover do
+    bg: #2563EB0C
+  end
+end
+
+# ---- Interactive Checkbox ----
+
+style UiCheckBoxOffLight
+  layout: row
+  align: center
+  justify: center
+  width: 18
+  height: 18
+  bg: #F1F5F9
+  border: 1 #94A3B8
+  radius: 5
+  elevation: inset
+end
+
+style UiCheckBoxOffDark < UiCheckBoxOffLight
+  bg: #0E172C
+  border: 1 #475569
+end
+
+style UiCheckBoxOn
+  layout: row
+  align: center
+  justify: center
+  width: 18
+  height: 18
+  bg: #2563EB
+  bg2: #5B4CE6
+  gradient_angle: 135
+  color: #FFFFFF
+  radius: 5
+  elevation: soft
+end
+
+# ---- Slider Track ----
+
+style UiSliderTrackLight
+  height: 22
+  grow: 1
+  bg: #DCE6F5
+  bg2: #7C3AED
+  radius: 4
+end
+
+style UiSliderTrackDark < UiSliderTrackLight
+  bg: #0D162B
+  bg2: #38BDF8
+end
+
+# ---- Input Box ----
+
+style UiInputInnerLight
+  layout: row
+  align: center
+  justify: start
+  grow: 1
+  bg: transparent
+  color: #0F172A
+  font_size: 12.5
+  weight: regular
+end
+
+style UiInputPlaceholderLight < UiInputInnerLight
+  color: #94A3B8
+end
+
+style UiInputInnerDark < UiInputInnerLight
+  color: #F1F5F9
+end
+
+style UiInputPlaceholderDark < UiInputInnerLight
+  color: #64748B
+end
+
+style UiInputLight
+  layout: row
+  align: center
+  justify: start
+  gap: 8
+  pad: 9 12
+  bg: #F8FBFF
+  border: 1 #0F172A1C
+  radius: 10
+  elevation: inset
+end
+
+style UiInputFocusedLight < UiInputLight
+  bg: #FFFFFF
+  border: 1.5 #2563EB
+end
+
+style UiInputDark < UiInputLight
+  bg: #0D1528
+  border: 1 #B4D7FF24
+end
+
+style UiInputFocusedDark < UiInputDark
+  bg: #111C35
+  border: 1.5 #38BDF8
+end
+
+# ---- Tab Strip (Per-Side `border_b` Underline — Zero Hacky Dividers!) ----
+
+style UiTabBarLight
+  layout: row
+  align: end
+  gap: 4
+  border_b: 1 #0F172A14
+end
+
+style UiTabBarDark < UiTabBarLight
+  border_b: 1 #FFFFFF16
+end
+
+style UiTabItemLight
+  layout: row
+  align: center
+  justify: center
+  pad: 8 14
+  bg: transparent
+  color: #64748B
+  font_size: 12.5
+  weight: medium
+  hover do
+    color: #0F172A
+    bg: #0F172A08
+  end
+end
+
+style UiTabItemActiveLight < UiTabItemLight
+  color: #2563EB
+  weight: semibold
+  border_b: 2.5 #2563EB
+  hover do
+    color: #1D4ED8
+  end
+end
+
+style UiTabItemDark < UiTabItemLight
+  color: #8499BC
+  hover do
+    color: #F8FAFC
+    bg: #FFFFFF0C
+  end
+end
+
+style UiTabItemActiveDark < UiTabItemDark
+  color: #38BDF8
+  weight: semibold
+  border_b: 2.5 #38BDF8
+  hover do
+    color: #7DD3FC
+  end
+end
+
+# ---- Progress Bar Tracks ----
+
+style UiProgPrimaryLight
+  height: 9
+  bg: #E2EAF6
+  color: #2563EB
+  bg2: #6366F1
+  gradient_angle: 90
+  radius: 5
+  elevation: inset
+end
+
+style UiProgPrimaryDark < UiProgPrimaryLight
+  bg: #0C1426
+  color: #38BDF8
+  bg2: #3B82F6
+end
+
+style UiProgSuccessLight < UiProgPrimaryLight
+  color: #10B981
+  bg2: #34D399
+end
+
+style UiProgSuccessDark < UiProgPrimaryDark
+  color: #10B981
+  bg2: #34D399
+end
+
+style UiProgWarnLight < UiProgPrimaryLight
+  color: #F59E0B
+  bg2: #FBBF24
+end
+
+style UiProgWarnDark < UiProgPrimaryDark
+  color: #F59E0B
+  bg2: #FBBF24
+end
+
+style UiProgVioletLight < UiProgPrimaryLight
+  color: #7C3AED
+  bg2: #A855F7
+end
+
+style UiProgVioletDark < UiProgPrimaryDark
+  color: #8B5CF6
+  bg2: #C084FC
+end
+
+# ---- Code Panel ----
+
+style UiCodeBoxLight
+  layout: col
+  align: stretch
+  gap: 4
+  bg: #F4F8FE
+  border: 1 #0F172A16
+  radius: 10
+  elevation: inset
+end
+
+style UiCodeBoxDark < UiCodeBoxLight
+  bg: #0A1120
+  border: 1 #B4D7FF1F
+end
+
+style UiCodeHeaderLight
+  layout: row
+  align: center
+  justify: space_between
+  pad: 7 12
+  bg: #EAF1FC
+  border_b: 1 #0F172A12
+  radius: 10
+end
+
+style UiCodeHeaderDark < UiCodeHeaderLight
+  bg: #111C34
+  border_b: 1 #FFFFFF14
+end
+
+style UiCodeBody
+  layout: col
+  align: stretch
+  pad: 10 12
+  gap: 3
+end
+
+style UiCodeLineLight
+  color: #1E293B
+  font_size: 11.5
+  mono: true
+end
+
+style UiCodeLineDark
+  color: #CBD5E1
+  font_size: 11.5
+  mono: true
+end
+
+# ---- Semantic Callout Alert (Per-Side `border_l: 3` Accent Stripe + Wrapped Prose!) ----
+
+style UiAlertBase
+  layout: row
+  align: start
+  gap: 10
+  pad: 11 14
+  radius: 10
+end
+
+style UiAlertInfoLight : UiAlertBase
+  bg: #EFF6FF
+  border_l: 3.5 #2563EB
+end
+
+style UiAlertInfoDark : UiAlertBase
+  bg: #122342
+  border_l: 3.5 #38BDF8
+end
+
+style UiAlertSuccessLight : UiAlertBase
+  bg: #ECFDF5
+  border_l: 3.5 #10B981
+end
+
+style UiAlertSuccessDark : UiAlertBase
+  bg: #0E2B22
+  border_l: 3.5 #34D399
+end
+
+style UiAlertWarnLight : UiAlertBase
+  bg: #FFFBEB
+  border_l: 3.5 #F59E0B
+end
+
+style UiAlertWarnDark : UiAlertBase
+  bg: #2E210C
+  border_l: 3.5 #FBBF24
+end
+
+# ---- Circular Avatars ----
+
+style UiAvatarBlue
+  layout: row
+  align: center
+  justify: center
+  width: 34
+  height: 34
+  bg: #2563EB
+  bg2: #7C3AED
+  gradient_angle: 135
+  color: #FFFFFF
+  radius: 17
+  font_size: 12.5
+  weight: bold
+  elevation: soft
+end
+
+style UiAvatarEmerald < UiAvatarBlue
+  bg: #059669
+  bg2: #14B8A6
+end
+
+style UiAvatarRose < UiAvatarBlue
+  bg: #E11D48
+  bg2: #F59E0B
+end
+
+style UiAvatarText
+  color: #FFFFFF
+  font_size: 12.5
+  weight: bold
+  text_align: center
+end
+
+style UiCompactCol
+  layout: col
+  align: stretch
+  grow: 1
+  gap: 3
+end
+
+style UiInputTextCol
+  layout: row
+  align: center
+  grow: 1
+end
+
+# ============================================================
+# Semantic Widget Functions
+# ============================================================
+
+fn ui_card(th: GenUiTheme, title: str, subtitle: str, body: str)
+  ui_panel(th.card) do
+    if th.dark then
+      ui_panel(UiCardHeadRowDark) do
+        ui_text(title, th.title)
+        ui_text(subtitle, th.muted)
+      end
+      ui_text(body, UiProseDark)
+    else
+      ui_panel(UiCardHeadRow) do
+        ui_text(title, th.title)
+        ui_text(subtitle, th.muted)
+      end
+      ui_text(body, UiProseLight)
+    end
+  end
+end
+
+fn ui_badge(label: str, variant: str, dark: bool)
+  if variant == "success" then
+    if dark then ui_text(label, UiBadgeSuccessDark)
+    else ui_text(label, UiBadgeSuccessLight) end
+  elsif variant == "warn" then
+    if dark then ui_text(label, UiBadgeWarnDark)
+    else ui_text(label, UiBadgeWarnLight) end
+  elsif variant == "danger" then
+    if dark then ui_text(label, UiBadgeDangerDark)
+    else ui_text(label, UiBadgeDangerLight) end
+  elsif variant == "neutral" then
+    if dark then ui_text(label, UiBadgeNeutralDark)
+    else ui_text(label, UiBadgeNeutralLight) end
+  else
+    if dark then ui_text(label, UiBadgeInfoDark)
+    else ui_text(label, UiBadgeInfoLight) end
+  end
+end
+
+fn ui_chip(id: str, label: str, selected: bool, dark: bool) -> bool
+  if selected then
+    if dark then return ui_button(id, label, UiChipSelectedDark)
+    else return ui_button(id, label, UiChipSelectedLight) end
+  else
+    if dark then return ui_button(id, label, UiChipDark)
+    else return ui_button(id, label, UiChipLight) end
+  end
+end
+
+fn ui_btn(id: str, label: str, variant: str, th: GenUiTheme) -> bool
+  if variant == "primary" then
+    return ui_button(id, label, th.primary_btn)
+  elsif variant == "danger" then
+    return ui_button(id, label, UiBtnDanger)
+  elsif variant == "ghost" then
+    if th.dark then return ui_button(id, label, UiBtnGhostDark)
+    else return ui_button(id, label, UiBtnGhostLight) end
+  else
+    if th.dark then return ui_button(id, label, UiBtnSecondaryDark)
+    else return ui_button(id, label, UiBtnSecondaryLight) end
+  end
+end
+
+fn ui_toggle_switch(id: str, label: str, checked: bool, th: GenUiTheme) -> bool
+  var next_val = checked
+  ui_panel(UiHStackBetween) do
+    ui_text(label, th.body)
+    if checked then
+      ui_panel(UiToggleTrackOn) do
+        if ui_button(id, " ", UiToggleKnob) then
+          next_val = false
+        end
+      end
+    else
+      if th.dark then
+        ui_panel(UiToggleTrackOffDark) do
+          if ui_button(id, " ", UiToggleKnob) then
+            next_val = true
+          end
+        end
+      else
+        ui_panel(UiToggleTrackOffLight) do
+          if ui_button(id, " ", UiToggleKnob) then
+            next_val = true
+          end
+        end
+      end
+    end
+  end
+  return next_val
+end
+
+fn ui_checkbox(id: str, label: str, checked: bool, th: GenUiTheme) -> bool
+  var next_val = checked
+  ui_panel(UiHStack) do
+    if checked then
+      if ui_icon_button(id, "check", 12.0, UiCheckBoxOn) then
+        next_val = false
+      end
+    else
+      if th.dark then
+        if ui_button(id, " ", UiCheckBoxOffDark) then
+          next_val = true
+        end
+      else
+        if ui_button(id, " ", UiCheckBoxOffLight) then
+          next_val = true
+        end
+      end
+    end
+    ui_text(label, th.body)
+  end
+  return next_val
+end
+
+fn ui_slider_row(id: str, label: str, val: f32, val_label: str, th: GenUiTheme) -> f32
+  var out = val
+  ui_panel(UiVStackSm) do
+    ui_panel(UiHStackBetween) do
+      ui_text(label, th.body)
+      ui_text(val_label, th.muted)
+    end
+    if th.dark then
+      out = ui_slider(id, val, UiSliderTrackDark, th.accent_argb, 0xFFF8FAFC)
+    else
+      out = ui_slider(id, val, UiSliderTrackLight, th.accent_argb, 0xFFFFFFFF)
+    end
+  end
+  return out
+end
+
+fn ui_input_box(id: str, value: str, placeholder: str, focused: bool, th: GenUiTheme) -> bool
+  var clicked = false
+  let has_val = str_len(value) > 0
+  if focused then
+    if th.dark then
+      ui_panel(UiInputFocusedDark) do
+        ui_icon("search", 14.0, th.accent_argb)
+        if has_val then
+          if ui_button(id, str_concat(value, "|"), UiInputInnerDark) then clicked = true end
+        else
+          if ui_button(id, placeholder, UiInputPlaceholderDark) then clicked = true end
+        end
+      end
+    else
+      ui_panel(UiInputFocusedLight) do
+        ui_icon("search", 14.0, th.accent_argb)
+        if has_val then
+          if ui_button(id, str_concat(value, "|"), UiInputInnerLight) then clicked = true end
+        else
+          if ui_button(id, placeholder, UiInputPlaceholderLight) then clicked = true end
+        end
+      end
+    end
+  else
+    if th.dark then
+      ui_panel(UiInputDark) do
+        ui_icon("search", 14.0, 0xFF64748B)
+        if has_val then
+          if ui_button(id, value, UiInputInnerDark) then clicked = true end
+        else
+          if ui_button(id, placeholder, UiInputPlaceholderDark) then clicked = true end
+        end
+      end
+    else
+      ui_panel(UiInputLight) do
+        ui_icon("search", 14.0, 0xFF64748B)
+        if has_val then
+          if ui_button(id, value, UiInputInnerLight) then clicked = true end
+        else
+          if ui_button(id, placeholder, UiInputPlaceholderLight) then clicked = true end
+        end
+      end
+    end
+  end
+  return clicked
+end
+
+fn ui_tab_btn(id: str, label: str, is_active: bool, dark: bool) -> bool
+  if is_active then
+    if dark then return ui_button(id, label, UiTabItemActiveDark)
+    else return ui_button(id, label, UiTabItemActiveLight) end
+  else
+    if dark then return ui_button(id, label, UiTabItemDark)
+    else return ui_button(id, label, UiTabItemLight) end
+  end
+end
+
+fn ui_tab_strip(prefix: str, t0: str, t1: str, t2: str, t3: str, active_idx: i32, dark: bool) -> i32
+  var next_idx = active_idx
+  if dark then
+    ui_panel(UiTabBarDark) do
+      if str_len(t0) > 0 and ui_tab_btn(str_concat(prefix, "_0"), t0, active_idx == 0, true) then next_idx = 0 end
+      if str_len(t1) > 0 and ui_tab_btn(str_concat(prefix, "_1"), t1, active_idx == 1, true) then next_idx = 1 end
+      if str_len(t2) > 0 and ui_tab_btn(str_concat(prefix, "_2"), t2, active_idx == 2, true) then next_idx = 2 end
+      if str_len(t3) > 0 and ui_tab_btn(str_concat(prefix, "_3"), t3, active_idx == 3, true) then next_idx = 3 end
+    end
+  else
+    ui_panel(UiTabBarLight) do
+      if str_len(t0) > 0 and ui_tab_btn(str_concat(prefix, "_0"), t0, active_idx == 0, false) then next_idx = 0 end
+      if str_len(t1) > 0 and ui_tab_btn(str_concat(prefix, "_1"), t1, active_idx == 1, false) then next_idx = 1 end
+      if str_len(t2) > 0 and ui_tab_btn(str_concat(prefix, "_2"), t2, active_idx == 2, false) then next_idx = 2 end
+      if str_len(t3) > 0 and ui_tab_btn(str_concat(prefix, "_3"), t3, active_idx == 3, false) then next_idx = 3 end
+    end
+  end
+  return next_idx
+end
+
+fn ui_progress_bar(label: str, stat: str, val: f32, variant: str, th: GenUiTheme)
+  ui_panel(UiVStackSm) do
+    ui_panel(UiHStackBetween) do
+      ui_text(label, th.body)
+      ui_text(stat, th.muted)
+    end
+    if variant == "success" then
+      if th.dark then ui_progress(val, UiProgSuccessDark)
+      else ui_progress(val, UiProgSuccessLight) end
+    elsif variant == "warn" then
+      if th.dark then ui_progress(val, UiProgWarnDark)
+      else ui_progress(val, UiProgWarnLight) end
+    elsif variant == "violet" then
+      if th.dark then ui_progress(val, UiProgVioletDark)
+      else ui_progress(val, UiProgVioletLight) end
+    else
+      if th.dark then ui_progress(val, UiProgPrimaryDark)
+      else ui_progress(val, UiProgPrimaryLight) end
+    end
+  end
+end
+
+fn ui_code_panel(title: str, lang_tag: str, l1: str, l2: str, l3: str, l4: str, th: GenUiTheme)
+  if th.dark then
+    ui_panel(UiCodeBoxDark) do
+      ui_panel(UiCodeHeaderDark) do
+        ui_panel(UiHStack) do
+          ui_icon("terminal", 13.0, th.accent_argb)
+          ui_text(title, th.body)
+        end
+        ui_badge(lang_tag, "info", true)
+      end
+      ui_panel(UiCodeBody) do
+        ui_text(l1, UiCodeLineDark)
+        ui_text(l2, UiCodeLineDark)
+        ui_text(l3, UiCodeLineDark)
+        ui_text(l4, UiCodeLineDark)
+      end
+    end
+  else
+    ui_panel(UiCodeBoxLight) do
+      ui_panel(UiCodeHeaderLight) do
+        ui_panel(UiHStack) do
+          ui_icon("terminal", 13.0, th.accent_argb)
+          ui_text(title, th.body)
+        end
+        ui_badge(lang_tag, "info", false)
+      end
+      ui_panel(UiCodeBody) do
+        ui_text(l1, UiCodeLineLight)
+        ui_text(l2, UiCodeLineLight)
+        ui_text(l3, UiCodeLineLight)
+        ui_text(l4, UiCodeLineLight)
+      end
+    end
+  end
+end
+
+fn ui_alert(kind: str, title: str, body: str, th: GenUiTheme)
+  if kind == "success" then
+    if th.dark then
+      ui_panel(UiAlertSuccessDark) do
+        ui_icon("check_circle", 16.0, 0xFF34D399)
+        ui_panel(UiCompactCol) do
+          ui_text(title, th.title)
+          ui_text(body, UiProseMutedDark)
+        end
+      end
+    else
+      ui_panel(UiAlertSuccessLight) do
+        ui_icon("check_circle", 16.0, 0xFF10B981)
+        ui_panel(UiCompactCol) do
+          ui_text(title, th.title)
+          ui_text(body, UiProseMutedLight)
+        end
+      end
+    end
+  elsif kind == "warn" then
+    if th.dark then
+      ui_panel(UiAlertWarnDark) do
+        ui_icon("warning", 16.0, 0xFFFBBF24)
+        ui_panel(UiCompactCol) do
+          ui_text(title, th.title)
+          ui_text(body, UiProseMutedDark)
+        end
+      end
+    else
+      ui_panel(UiAlertWarnLight) do
+        ui_icon("warning", 16.0, 0xFFD97706)
+        ui_panel(UiCompactCol) do
+          ui_text(title, th.title)
+          ui_text(body, UiProseMutedLight)
+        end
+      end
+    end
+  else
+    if th.dark then
+      ui_panel(UiAlertInfoDark) do
+        ui_icon("info", 16.0, 0xFF38BDF8)
+        ui_panel(UiCompactCol) do
+          ui_text(title, th.title)
+          ui_text(body, UiProseMutedDark)
+        end
+      end
+    else
+      ui_panel(UiAlertInfoLight) do
+        ui_icon("info", 16.0, 0xFF2563EB)
+        ui_panel(UiCompactCol) do
+          ui_text(title, th.title)
+          ui_text(body, UiProseMutedLight)
+        end
+      end
+    end
+  end
+end
+
+fn ui_avatar(initials: str, accent: str)
+  if accent == "emerald" then
+    ui_panel(UiAvatarEmerald) do
+      ui_text(initials, UiAvatarText)
+    end
+  elsif accent == "rose" then
+    ui_panel(UiAvatarRose) do
+      ui_text(initials, UiAvatarText)
+    end
+  else
+    ui_panel(UiAvatarBlue) do
+      ui_text(initials, UiAvatarText)
+    end
+  end
+end

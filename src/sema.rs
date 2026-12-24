@@ -172,23 +172,58 @@ pub struct ResolvedStyleProps {
     pub layout: u8,         // 0 = col, 1 = row
     pub align: u8,          // 0 = start, 1 = center, 2 = end, 3 = stretch
     pub justify: u8,        // 0 = start, 1 = center, 2 = end, 3 = space_between
-    pub elevation: u8,      // 0 = flat, 1 = raised, 2 = lifted, 3 = inset
+    pub bold: bool,
+    pub mono: bool,
+    pub elevation: u8,      // 0 = flat, 1 = raised, 2 = lifted, 3 = inset, 4 = soft
+    pub display: u8,        // 0 = flex, 1 = grid, 2 = block
+    pub flex_wrap: bool,
+    pub overflow: u8,       // 0 = visible, 1 = hidden, 2 = scroll
+    pub position: u8,       // 0 = relative, 1 = absolute
+    pub pos_mask: u8,       // bit0=top, bit1=right, bit2=bottom, bit3=left
+    pub text_align: u8,     // 0 = auto/left, 1 = center, 2 = right
+    pub wrap: bool,         // multi-line word wrapping
+    pub border_mask: u8,    // bit0=top, bit1=right, bit2=bottom, bit3=left
+    pub font_weight: u16,
+    pub grid_cols: u16,
+    pub z_index: i16,
     pub gap: f32,
-    pub pad_x: f32,
-    pub pad_y: f32,
+    pub pad_t: f32,
+    pub pad_r: f32,
+    pub pad_b: f32,
+    pub pad_l: f32,
+    pub margin_t: f32,
+    pub margin_r: f32,
+    pub margin_b: f32,
+    pub margin_l: f32,
     pub width: f32,         // 0 = auto
     pub height: f32,        // 0 = auto
+    pub min_w: f32,
+    pub max_w: f32,
+    pub min_h: f32,
+    pub max_h: f32,
     pub grow: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
     pub bg: u32,            // 0xAARRGGBB (0 = transparent)
+    pub bg2: u32,           // 0 = solid bg; non-zero = gradient bg -> bg2
     pub color: u32,         // 0xAARRGGBB
-    pub border_width: f32,
+    pub border_t: f32,
+    pub border_r: f32,
+    pub border_b: f32,
+    pub border_l: f32,
     pub border_color: u32,
     pub radius: f32,
     pub font_size: f32,
-    pub bold: bool,
-    pub mono: bool,
-    pub font_weight: u16,
-    pub bg2: u32,           // 0 = solid bg; non-zero = diagonal gradient bg -> bg2
+    pub line_height: f32,   // 0 = default (1.40x)
+    pub opacity: f32,       // 0.0..1.0
+    pub gradient_angle: f32,// degrees (default 135.0)
+    pub backdrop_blur: f32, // px (default 0.0)
+    pub shadow_x: f32,
+    pub shadow_y: f32,
+    pub shadow_blur: f32,
+    pub shadow_color: u32,
 }
 
 impl Default for ResolvedStyleProps {
@@ -197,23 +232,58 @@ impl Default for ResolvedStyleProps {
             layout: 0,
             align: 0,
             justify: 0,
+            bold: false,
+            mono: false,
             elevation: 0,
+            display: 0,
+            flex_wrap: false,
+            overflow: 0,
+            position: 0,
+            pos_mask: 0,
+            text_align: 0,
+            wrap: false,
+            border_mask: 0,
+            font_weight: 400,
+            grid_cols: 0,
+            z_index: 0,
             gap: 0.0,
-            pad_x: 0.0,
-            pad_y: 0.0,
+            pad_t: 0.0,
+            pad_r: 0.0,
+            pad_b: 0.0,
+            pad_l: 0.0,
+            margin_t: 0.0,
+            margin_r: 0.0,
+            margin_b: 0.0,
+            margin_l: 0.0,
             width: 0.0,
             height: 0.0,
+            min_w: 0.0,
+            max_w: 0.0,
+            min_h: 0.0,
+            max_h: 0.0,
             grow: 0.0,
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+            left: 0.0,
             bg: 0x0000_0000,
+            bg2: 0x0000_0000,
             color: 0xFFF4_F6FA,
-            border_width: 0.0,
+            border_t: 0.0,
+            border_r: 0.0,
+            border_b: 0.0,
+            border_l: 0.0,
             border_color: 0x0000_0000,
             radius: 0.0,
             font_size: 14.0,
-            bold: false,
-            mono: false,
-            font_weight: 400,
-            bg2: 0x0000_0000,
+            line_height: 0.0,
+            opacity: 1.0,
+            gradient_angle: 135.0,
+            backdrop_blur: 0.0,
+            shadow_x: 0.0,
+            shadow_y: 0.0,
+            shadow_blur: 0.0,
+            shadow_color: 0x0000_0000,
         }
     }
 }
@@ -426,6 +496,7 @@ pub enum BuiltinKind {
     FileWriteBytes,
     FileSize,
     FileReadRange,
+    ExecCmd,
     ArgCount,
     ArgGet,
     BytesNew,
@@ -457,6 +528,16 @@ pub enum BuiltinKind {
     UiIcon,
     UiIconButton,
     UiRenderBmp,
+    // v0.5 Modern HTML+CSS Parity Builtins (Scroll containers, Slider, Pointer/Hover queries)
+    UiScrollBegin,
+    UiScrollEnd,
+    UiSetScroll,
+    UiGetScroll,
+    UiSlider,
+    UiMouseX,
+    UiMouseY,
+    UiMouseDown,
+    UiIsHovered,
 }
 
 #[derive(Debug, Clone)]
@@ -772,12 +853,15 @@ impl Checker {
             }
         }
         let mut typed_styles: Vec<TypedStyleDef> = Vec::with_capacity(style_order.len());
+        let mut style_prop_cache: HashMap<String, (Vec<StyleProp>, Vec<StyleProp>, Vec<StyleProp>)> =
+            HashMap::new();
         for sname in &style_order {
             let mut visiting = HashSet::new();
             let resolved = resolve_style_recursive(
                 sname,
                 &raw_styles,
                 &mut self.style_defs,
+                &mut style_prop_cache,
                 &mut visiting,
             )?;
             typed_styles.push(resolved);
@@ -3644,6 +3728,31 @@ impl Checker {
                     span,
                 });
             }
+            "exec_cmd" => {
+                self.require_not_kernel("'exec_cmd(cmd)'", span)?;
+                if args.len() != 1 {
+                    return Err(SemaError {
+                        message: format!("'exec_cmd(cmd)' takes 1 argument, found {}", args.len()),
+                        span,
+                    });
+                }
+                let tc = self.check_expr(&args[0], Some(&Type::Str))?;
+                if tc.ty != Type::Str {
+                    return Err(SemaError {
+                        message: format!("'exec_cmd(cmd)' expects 'str', found '{}'", tc.ty),
+                        span: args[0].span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::ExecCmd),
+                        args: vec![tc],
+                    },
+                    ty: Type::I32,
+                    arena_origin: None,
+                    span,
+                });
+            }
             "file_size" => {
                 self.require_not_kernel("'file_size(path)'", span)?;
                 if args.len() != 1 {
@@ -4216,6 +4325,219 @@ impl Checker {
                     span,
                 });
             }
+            "ui_scroll_begin" => {
+                self.require_ui_not_kernel("'ui_scroll_begin(id, style)'", span)?;
+                if args.len() != 2 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_scroll_begin(id, style)' takes 2 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tid = self.check_expr(&args[0], Some(&Type::Str))?;
+                let ts = self.check_expr(&args[1], Some(&Type::Style))?;
+                if tid.ty != Type::Str || ts.ty != Type::Style {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_scroll_begin(id, style)' expects ('str', 'Style'), found ('{}', '{}')",
+                            tid.ty, ts.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiScrollBegin),
+                        args: vec![tid, ts],
+                    },
+                    ty: Type::Void,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_scroll_end" => {
+                self.require_ui_not_kernel("'ui_scroll_end()'", span)?;
+                if !args.is_empty() {
+                    return Err(SemaError {
+                        message: format!("'ui_scroll_end()' takes 0 arguments, found {}", args.len()),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiScrollEnd),
+                        args: Vec::new(),
+                    },
+                    ty: Type::Void,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_set_scroll" => {
+                self.require_ui_not_kernel("'ui_set_scroll(id, y_px)'", span)?;
+                if args.len() != 2 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_set_scroll(id, y_px)' takes 2 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tid = self.check_expr(&args[0], Some(&Type::Str))?;
+                let ty_px = self.check_expr(&args[1], Some(&Type::F32))?;
+                if tid.ty != Type::Str || !ty_px.ty.is_numeric() {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_set_scroll' expects (str, numeric), found ({}, {})",
+                            tid.ty, ty_px.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiSetScroll),
+                        args: vec![tid, ty_px],
+                    },
+                    ty: Type::Void,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_get_scroll" => {
+                self.require_ui_not_kernel("'ui_get_scroll(id)'", span)?;
+                if args.len() != 1 {
+                    return Err(SemaError {
+                        message: format!("'ui_get_scroll(id)' takes 1 argument, found {}", args.len()),
+                        span,
+                    });
+                }
+                let tid = self.check_expr(&args[0], Some(&Type::Str))?;
+                if tid.ty != Type::Str {
+                    return Err(SemaError {
+                        message: format!("'ui_get_scroll' expects 'str', found '{}'", tid.ty),
+                        span: args[0].span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiGetScroll),
+                        args: vec![tid],
+                    },
+                    ty: Type::F32,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_slider" => {
+                self.require_ui_not_kernel("'ui_slider(id, val, track_style, fill_col, thumb_col)'", span)?;
+                if args.len() != 5 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_slider(id, val, track_style, fill_col, thumb_col)' takes 5 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tid = self.check_expr(&args[0], Some(&Type::Str))?;
+                let tval = self.check_expr(&args[1], Some(&Type::F32))?;
+                let ts = self.check_expr(&args[2], Some(&Type::Style))?;
+                let tfill = self.check_expr(&args[3], Some(&Type::U32))?;
+                let tthumb = self.check_expr(&args[4], Some(&Type::U32))?;
+                if tid.ty != Type::Str
+                    || !tval.ty.is_numeric()
+                    || ts.ty != Type::Style
+                    || !tfill.ty.is_int()
+                    || !tthumb.ty.is_int()
+                {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_slider' expects (str, numeric, Style, u32, u32), found ({}, {}, {}, {}, {})",
+                            tid.ty, tval.ty, ts.ty, tfill.ty, tthumb.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiSlider),
+                        args: vec![tid, tval, ts, tfill, tthumb],
+                    },
+                    ty: Type::F32,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_mouse_x" | "ui_mouse_y" => {
+                self.require_ui_not_kernel(&format!("'{}()'", callee), span)?;
+                if !args.is_empty() {
+                    return Err(SemaError {
+                        message: format!("'{}()' takes 0 arguments, found {}", callee, args.len()),
+                        span,
+                    });
+                }
+                let bk = if callee == "ui_mouse_x" {
+                    BuiltinKind::UiMouseX
+                } else {
+                    BuiltinKind::UiMouseY
+                };
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(bk),
+                        args: Vec::new(),
+                    },
+                    ty: Type::F32,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_mouse_down" => {
+                self.require_ui_not_kernel("'ui_mouse_down()'", span)?;
+                if !args.is_empty() {
+                    return Err(SemaError {
+                        message: format!("'ui_mouse_down()' takes 0 arguments, found {}", args.len()),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiMouseDown),
+                        args: Vec::new(),
+                    },
+                    ty: Type::Bool,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_is_hovered" => {
+                self.require_ui_not_kernel("'ui_is_hovered(id)'", span)?;
+                if args.len() != 1 {
+                    return Err(SemaError {
+                        message: format!("'ui_is_hovered(id)' takes 1 argument, found {}", args.len()),
+                        span,
+                    });
+                }
+                let tid = self.check_expr(&args[0], Some(&Type::Str))?;
+                if tid.ty != Type::Str {
+                    return Err(SemaError {
+                        message: format!("'ui_is_hovered' expects 'str', found '{}'", tid.ty),
+                        span: args[0].span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiIsHovered),
+                        args: vec![tid],
+                    },
+                    ty: Type::Bool,
+                    arena_origin: None,
+                    span,
+                });
+            }
             _ => {}
         }
 
@@ -4397,6 +4719,7 @@ fn resolve_style_recursive(
     name: &str,
     raw_styles: &HashMap<String, &StyleDef>,
     resolved_map: &mut HashMap<String, TypedStyleDef>,
+    prop_cache: &mut HashMap<String, (Vec<StyleProp>, Vec<StyleProp>, Vec<StyleProp>)>,
     visiting: &mut HashSet<String>,
 ) -> Result<TypedStyleDef, SemaError> {
     if let Some(existing) = resolved_map.get(name) {
@@ -4410,56 +4733,59 @@ fn resolve_style_recursive(
         });
     }
 
-    let (mut base, parent_hover, parent_active, parent_has_hover, parent_has_active) =
-        if let Some(ref parent_name) = def.parent {
-            if !raw_styles.contains_key(parent_name) {
-                return Err(SemaError {
-                    message: format!(
-                        "style '{}' inherits from undefined parent style '{}'",
-                        name, parent_name
-                    ),
-                    span: def.span,
-                });
-            }
-            let p = resolve_style_recursive(parent_name, raw_styles, resolved_map, visiting)?;
-            (p.base, Some(p.hover), Some(p.active), p.has_hover, p.has_active)
-        } else {
-            (ResolvedStyleProps::default(), None, None, false, false)
-        };
+    let mut eff_props: Vec<StyleProp> = Vec::new();
+    let mut eff_hover_props: Vec<StyleProp> = Vec::new();
+    let mut eff_active_props: Vec<StyleProp> = Vec::new();
+    let mut parent_has_hover = false;
+    let mut parent_has_active = false;
 
-    for prop in &def.props {
+    for parent_name in &def.parents {
+        if !raw_styles.contains_key(parent_name) {
+            return Err(SemaError {
+                message: format!(
+                    "style '{}' inherits from undefined parent style '{}'",
+                    name, parent_name
+                ),
+                span: def.span,
+            });
+        }
+        let p = resolve_style_recursive(parent_name, raw_styles, resolved_map, prop_cache, visiting)?;
+        if p.has_hover {
+            parent_has_hover = true;
+        }
+        if p.has_active {
+            parent_has_active = true;
+        }
+        if let Some((pb, ph, pa)) = prop_cache.get(parent_name) {
+            eff_props.extend(pb.iter().cloned());
+            eff_hover_props.extend(ph.iter().cloned());
+            eff_active_props.extend(pa.iter().cloned());
+        }
+    }
+
+    eff_props.extend(def.props.iter().cloned());
+    eff_hover_props.extend(def.hover_props.iter().cloned());
+    eff_active_props.extend(def.active_props.iter().cloned());
+
+    let mut base = ResolvedStyleProps::default();
+    for prop in &eff_props {
         apply_style_prop(&mut base, prop, name)?;
     }
 
     let has_hover = parent_has_hover || !def.hover_props.is_empty();
-    let mut hover = if parent_has_hover && def.hover_props.is_empty() {
-        let mut h = parent_hover.unwrap();
-        for prop in &def.props {
-            apply_style_prop(&mut h, prop, name)?;
-        }
-        h
-    } else {
-        base.clone()
-    };
-    for prop in &def.hover_props {
+    let mut hover = base.clone();
+    for prop in &eff_hover_props {
         apply_style_prop(&mut hover, prop, name)?;
     }
 
     let has_active = parent_has_active || !def.active_props.is_empty();
-    let mut active = if parent_has_active && def.active_props.is_empty() {
-        let mut a = parent_active.unwrap();
-        for prop in &def.props {
-            apply_style_prop(&mut a, prop, name)?;
-        }
-        a
-    } else {
-        base.clone()
-    };
-    for prop in &def.active_props {
+    let mut active = base.clone();
+    for prop in &eff_active_props {
         apply_style_prop(&mut active, prop, name)?;
     }
 
     visiting.remove(name);
+    prop_cache.insert(name.to_string(), (eff_props, eff_hover_props, eff_active_props));
     let typed = TypedStyleDef {
         name: name.to_string(),
         base,
@@ -4490,7 +4816,128 @@ fn apply_style_prop(
         }
         Ok(v)
     };
+    let apply_border_side = |side_w: &mut f32, bit: u8, bmask: &mut u8, bcol: &mut u32, pname: &str| -> Result<(), SemaError> {
+        match prop.value {
+            StyleValue::Border(w, c) => {
+                let w = check_nonneg(w, pname, prop.span)?;
+                *side_w = w;
+                if w > 0.0 {
+                    *bmask |= bit;
+                    *bcol = c;
+                } else {
+                    *bmask &= !bit;
+                }
+                Ok(())
+            }
+            StyleValue::Color(c) => {
+                *side_w = 1.0;
+                *bmask |= bit;
+                *bcol = c;
+                Ok(())
+            }
+            StyleValue::Number(w) if w == 0.0 => {
+                *side_w = 0.0;
+                *bmask &= !bit;
+                Ok(())
+            }
+            _ => Err(SemaError {
+                message: format!(
+                    "style '{}' property '{}' expects '<width> #RRGGBB[AA]', '#RRGGBB[AA]', or '0'",
+                    style_name, pname
+                ),
+                span: prop.span,
+            }),
+        }
+    };
     match prop.name.as_str() {
+        "display" => match &prop.value {
+            StyleValue::Ident(s) if s == "flex" => out.display = 0,
+            StyleValue::Ident(s) if s == "grid" => out.display = 1,
+            StyleValue::Ident(s) if s == "block" => out.display = 2,
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' invalid 'display' value (expected 'flex', 'grid', or 'block')",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
+        "grid_cols" => match prop.value {
+            StyleValue::Number(v) if v >= 1.0 && v <= 64.0 => {
+                out.grid_cols = v.round() as u16;
+                out.display = 1;
+            }
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' property 'grid_cols' expects an integer in 1..64",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
+        "flex_wrap" => match prop.value {
+            StyleValue::Bool(b) => out.flex_wrap = b,
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' property 'flex_wrap' expects 'true' or 'false'",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
+        "overflow" => match &prop.value {
+            StyleValue::Ident(s) if s == "visible" => out.overflow = 0,
+            StyleValue::Ident(s) if s == "hidden" => out.overflow = 1,
+            StyleValue::Ident(s) if s == "scroll" => out.overflow = 2,
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' invalid 'overflow' value (expected 'visible', 'hidden', or 'scroll')",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
+        "position" => match &prop.value {
+            StyleValue::Ident(s) if s == "relative" => out.position = 0,
+            StyleValue::Ident(s) if s == "absolute" => out.position = 1,
+            _ => {
+                return Err(SemaError {
+                    message: format!(
+                        "style '{}' invalid 'position' value (expected 'relative' or 'absolute')",
+                        style_name
+                    ),
+                    span: prop.span,
+                });
+            }
+        },
+        "top" => match prop.value {
+            StyleValue::Number(v) => { out.top = v; out.pos_mask |= 1; }
+            _ => return Err(SemaError { message: format!("style '{}' property 'top' expects a number", style_name), span: prop.span }),
+        },
+        "right" => match prop.value {
+            StyleValue::Number(v) => { out.right = v; out.pos_mask |= 2; }
+            _ => return Err(SemaError { message: format!("style '{}' property 'right' expects a number", style_name), span: prop.span }),
+        },
+        "bottom" => match prop.value {
+            StyleValue::Number(v) => { out.bottom = v; out.pos_mask |= 4; }
+            _ => return Err(SemaError { message: format!("style '{}' property 'bottom' expects a number", style_name), span: prop.span }),
+        },
+        "left" => match prop.value {
+            StyleValue::Number(v) => { out.left = v; out.pos_mask |= 8; }
+            _ => return Err(SemaError { message: format!("style '{}' property 'left' expects a number", style_name), span: prop.span }),
+        },
+        "z_index" => match prop.value {
+            StyleValue::Number(v) if v >= -32000.0 && v <= 32000.0 => out.z_index = v.round() as i16,
+            _ => return Err(SemaError { message: format!("style '{}' property 'z_index' expects an integer", style_name), span: prop.span }),
+        },
         "layout" => match &prop.value {
             StyleValue::Ident(s) if s == "col" => out.layout = 0,
             StyleValue::Ident(s) if s == "row" => out.layout = 1,
@@ -4546,12 +4993,18 @@ fn apply_style_prop(
         "pad" => match prop.value {
             StyleValue::Number(v) => {
                 let n = check_nonneg(v, "pad", prop.span)?;
-                out.pad_x = n;
-                out.pad_y = n;
+                out.pad_t = n;
+                out.pad_r = n;
+                out.pad_b = n;
+                out.pad_l = n;
             }
             StyleValue::NumberPair(vy, vx) => {
-                out.pad_y = check_nonneg(vy, "pad", prop.span)?;
-                out.pad_x = check_nonneg(vx, "pad", prop.span)?;
+                let py = check_nonneg(vy, "pad", prop.span)?;
+                let px = check_nonneg(vx, "pad", prop.span)?;
+                out.pad_t = py;
+                out.pad_b = py;
+                out.pad_l = px;
+                out.pad_r = px;
             }
             _ => {
                 return Err(SemaError {
@@ -4564,49 +5017,114 @@ fn apply_style_prop(
             }
         },
         "pad_x" => match prop.value {
-            StyleValue::Number(v) => out.pad_x = check_nonneg(v, "pad_x", prop.span)?,
-            _ => {
-                return Err(SemaError {
-                    message: format!("style '{}' property 'pad_x' expects a number", style_name),
-                    span: prop.span,
-                });
+            StyleValue::Number(v) => {
+                let n = check_nonneg(v, "pad_x", prop.span)?;
+                out.pad_l = n;
+                out.pad_r = n;
             }
+            _ => return Err(SemaError { message: format!("style '{}' property 'pad_x' expects a number", style_name), span: prop.span }),
         },
         "pad_y" => match prop.value {
-            StyleValue::Number(v) => out.pad_y = check_nonneg(v, "pad_y", prop.span)?,
-            _ => {
-                return Err(SemaError {
-                    message: format!("style '{}' property 'pad_y' expects a number", style_name),
-                    span: prop.span,
-                });
+            StyleValue::Number(v) => {
+                let n = check_nonneg(v, "pad_y", prop.span)?;
+                out.pad_t = n;
+                out.pad_b = n;
             }
+            _ => return Err(SemaError { message: format!("style '{}' property 'pad_y' expects a number", style_name), span: prop.span }),
+        },
+        "pad_t" => match prop.value {
+            StyleValue::Number(v) => out.pad_t = check_nonneg(v, "pad_t", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'pad_t' expects a number", style_name), span: prop.span }),
+        },
+        "pad_r" => match prop.value {
+            StyleValue::Number(v) => out.pad_r = check_nonneg(v, "pad_r", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'pad_r' expects a number", style_name), span: prop.span }),
+        },
+        "pad_b" => match prop.value {
+            StyleValue::Number(v) => out.pad_b = check_nonneg(v, "pad_b", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'pad_b' expects a number", style_name), span: prop.span }),
+        },
+        "pad_l" => match prop.value {
+            StyleValue::Number(v) => out.pad_l = check_nonneg(v, "pad_l", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'pad_l' expects a number", style_name), span: prop.span }),
+        },
+        "margin" => match prop.value {
+            StyleValue::Number(v) => {
+                let n = check_nonneg(v, "margin", prop.span)?;
+                out.margin_t = n;
+                out.margin_r = n;
+                out.margin_b = n;
+                out.margin_l = n;
+            }
+            StyleValue::NumberPair(vy, vx) => {
+                let my = check_nonneg(vy, "margin", prop.span)?;
+                let mx = check_nonneg(vx, "margin", prop.span)?;
+                out.margin_t = my;
+                out.margin_b = my;
+                out.margin_l = mx;
+                out.margin_r = mx;
+            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin' expects <all> or <v> <h> numbers", style_name), span: prop.span }),
+        },
+        "margin_x" => match prop.value {
+            StyleValue::Number(v) => {
+                let n = check_nonneg(v, "margin_x", prop.span)?;
+                out.margin_l = n;
+                out.margin_r = n;
+            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin_x' expects a number", style_name), span: prop.span }),
+        },
+        "margin_y" => match prop.value {
+            StyleValue::Number(v) => {
+                let n = check_nonneg(v, "margin_y", prop.span)?;
+                out.margin_t = n;
+                out.margin_b = n;
+            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin_y' expects a number", style_name), span: prop.span }),
+        },
+        "margin_t" => match prop.value {
+            StyleValue::Number(v) => out.margin_t = check_nonneg(v, "margin_t", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin_t' expects a number", style_name), span: prop.span }),
+        },
+        "margin_r" => match prop.value {
+            StyleValue::Number(v) => out.margin_r = check_nonneg(v, "margin_r", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin_r' expects a number", style_name), span: prop.span }),
+        },
+        "margin_b" => match prop.value {
+            StyleValue::Number(v) => out.margin_b = check_nonneg(v, "margin_b", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin_b' expects a number", style_name), span: prop.span }),
+        },
+        "margin_l" => match prop.value {
+            StyleValue::Number(v) => out.margin_l = check_nonneg(v, "margin_l", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'margin_l' expects a number", style_name), span: prop.span }),
         },
         "width" => match prop.value {
             StyleValue::Number(v) => out.width = check_nonneg(v, "width", prop.span)?,
-            _ => {
-                return Err(SemaError {
-                    message: format!("style '{}' property 'width' expects a number", style_name),
-                    span: prop.span,
-                });
-            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'width' expects a number", style_name), span: prop.span }),
         },
         "height" => match prop.value {
             StyleValue::Number(v) => out.height = check_nonneg(v, "height", prop.span)?,
-            _ => {
-                return Err(SemaError {
-                    message: format!("style '{}' property 'height' expects a number", style_name),
-                    span: prop.span,
-                });
-            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'height' expects a number", style_name), span: prop.span }),
+        },
+        "min_w" => match prop.value {
+            StyleValue::Number(v) => out.min_w = check_nonneg(v, "min_w", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'min_w' expects a number", style_name), span: prop.span }),
+        },
+        "max_w" => match prop.value {
+            StyleValue::Number(v) => out.max_w = check_nonneg(v, "max_w", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'max_w' expects a number", style_name), span: prop.span }),
+        },
+        "min_h" => match prop.value {
+            StyleValue::Number(v) => out.min_h = check_nonneg(v, "min_h", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'min_h' expects a number", style_name), span: prop.span }),
+        },
+        "max_h" => match prop.value {
+            StyleValue::Number(v) => out.max_h = check_nonneg(v, "max_h", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'max_h' expects a number", style_name), span: prop.span }),
         },
         "grow" => match prop.value {
             StyleValue::Number(v) => out.grow = check_nonneg(v, "grow", prop.span)?,
-            _ => {
-                return Err(SemaError {
-                    message: format!("style '{}' property 'grow' expects a number", style_name),
-                    span: prop.span,
-                });
-            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'grow' expects a number", style_name), span: prop.span }),
         },
         "bg" => match prop.value {
             StyleValue::Color(c) => out.bg = c,
@@ -4645,15 +5163,28 @@ fn apply_style_prop(
         },
         "border" => match prop.value {
             StyleValue::Border(w, c) => {
-                out.border_width = check_nonneg(w, "border", prop.span)?;
-                out.border_color = c;
+                let w = check_nonneg(w, "border", prop.span)?;
+                out.border_t = w;
+                out.border_r = w;
+                out.border_b = w;
+                out.border_l = w;
+                out.border_mask = if w > 0.0 { 0x0F } else { 0 };
+                out.border_color = if w > 0.0 { c } else { 0 };
             }
             StyleValue::Color(c) => {
-                out.border_width = 1.0;
+                out.border_t = 1.0;
+                out.border_r = 1.0;
+                out.border_b = 1.0;
+                out.border_l = 1.0;
+                out.border_mask = 0x0F;
                 out.border_color = c;
             }
             StyleValue::Number(w) if w == 0.0 => {
-                out.border_width = 0.0;
+                out.border_t = 0.0;
+                out.border_r = 0.0;
+                out.border_b = 0.0;
+                out.border_l = 0.0;
+                out.border_mask = 0;
                 out.border_color = 0;
             }
             _ => {
@@ -4666,26 +5197,68 @@ fn apply_style_prop(
                 });
             }
         },
+        "border_t" => apply_border_side(&mut out.border_t, 1, &mut out.border_mask, &mut out.border_color, "border_t")?,
+        "border_r" => apply_border_side(&mut out.border_r, 2, &mut out.border_mask, &mut out.border_color, "border_r")?,
+        "border_b" => apply_border_side(&mut out.border_b, 4, &mut out.border_mask, &mut out.border_color, "border_b")?,
+        "border_l" => apply_border_side(&mut out.border_l, 8, &mut out.border_mask, &mut out.border_color, "border_l")?,
         "radius" => match prop.value {
             StyleValue::Number(v) => out.radius = check_nonneg(v, "radius", prop.span)?,
-            _ => {
-                return Err(SemaError {
-                    message: format!("style '{}' property 'radius' expects a number", style_name),
-                    span: prop.span,
-                });
-            }
+            _ => return Err(SemaError { message: format!("style '{}' property 'radius' expects a number", style_name), span: prop.span }),
         },
         "font_size" => match prop.value {
             StyleValue::Number(v) if v > 0.0 => out.font_size = v,
+            _ => return Err(SemaError { message: format!("style '{}' property 'font_size' expects a positive number", style_name), span: prop.span }),
+        },
+        "line_height" => match prop.value {
+            StyleValue::Number(v) if v > 0.0 => out.line_height = v,
+            _ => return Err(SemaError { message: format!("style '{}' property 'line_height' expects a positive number", style_name), span: prop.span }),
+        },
+        "text_align" => match &prop.value {
+            StyleValue::Ident(s) if s == "left" => out.text_align = 0,
+            StyleValue::Ident(s) if s == "center" => out.text_align = 1,
+            StyleValue::Ident(s) if s == "right" => out.text_align = 2,
             _ => {
                 return Err(SemaError {
                     message: format!(
-                        "style '{}' property 'font_size' expects a positive number",
+                        "style '{}' invalid 'text_align' value (expected 'left', 'center', or 'right')",
                         style_name
                     ),
                     span: prop.span,
                 });
             }
+        },
+        "wrap" => match prop.value {
+            StyleValue::Bool(b) => out.wrap = b,
+            _ => return Err(SemaError { message: format!("style '{}' property 'wrap' expects 'true' or 'false'", style_name), span: prop.span }),
+        },
+        "opacity" => match prop.value {
+            StyleValue::Number(v) if (0.0..=1.0).contains(&v) => out.opacity = v,
+            _ => return Err(SemaError { message: format!("style '{}' property 'opacity' expects a number in 0.0..1.0", style_name), span: prop.span }),
+        },
+        "gradient_angle" => match prop.value {
+            StyleValue::Number(v) => out.gradient_angle = v,
+            _ => return Err(SemaError { message: format!("style '{}' property 'gradient_angle' expects degrees", style_name), span: prop.span }),
+        },
+        "backdrop_blur" => match prop.value {
+            StyleValue::Number(v) => out.backdrop_blur = check_nonneg(v, "backdrop_blur", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'backdrop_blur' expects a non-negative pixel radius", style_name), span: prop.span }),
+        },
+        "shadow_x" => match prop.value {
+            StyleValue::Number(v) => out.shadow_x = v,
+            _ => return Err(SemaError { message: format!("style '{}' property 'shadow_x' expects a number", style_name), span: prop.span }),
+        },
+        "shadow_y" => match prop.value {
+            StyleValue::Number(v) => out.shadow_y = v,
+            _ => return Err(SemaError { message: format!("style '{}' property 'shadow_y' expects a number", style_name), span: prop.span }),
+        },
+        "shadow_blur" => match prop.value {
+            StyleValue::Number(v) => out.shadow_blur = check_nonneg(v, "shadow_blur", prop.span)?,
+            _ => return Err(SemaError { message: format!("style '{}' property 'shadow_blur' expects a non-negative number", style_name), span: prop.span }),
+        },
+        "shadow_color" => match prop.value {
+            StyleValue::Color(c) => out.shadow_color = c,
+            StyleValue::Ident(ref s) if s == "transparent" || s == "none" => out.shadow_color = 0,
+            _ => return Err(SemaError { message: format!("style '{}' property 'shadow_color' expects #RRGGBB[AA] or 'transparent'", style_name), span: prop.span }),
         },
         "bold" => match prop.value {
             StyleValue::Bool(b) => {
@@ -4779,7 +5352,7 @@ fn apply_style_prop(
         other => {
             return Err(SemaError {
                 message: format!(
-                    "unknown style property '{}' in style '{}' (valid: layout, align, justify, elevation, gap, pad, pad_x, pad_y, width, height, grow, bg, color, border, radius, font_size, bold)",
+                    "unknown style property '{}' in style '{}' (valid CSS properties: display, grid_cols, flex_wrap, overflow, position, top/right/bottom/left, z_index, layout, align, justify, gap, pad/pad_x/pad_y/pad_t/r/b/l, margin/margin_x/y/t/r/b/l, width/height/min_w/max_w/min_h/max_h, grow, bg/bg2/gradient_angle, color, border/border_t/r/b/l, radius, elevation, opacity, backdrop_blur, shadow_x/y/blur/color, font_size, line_height, text_align, wrap, bold, weight, mono)",
                     other, style_name
                 ),
                 span: prop.span,

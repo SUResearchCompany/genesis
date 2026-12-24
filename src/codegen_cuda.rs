@@ -1048,6 +1048,15 @@ fn expr_uses_host_only(e: &TypedExpr) -> bool {
                             | BuiltinKind::UiIcon
                             | BuiltinKind::UiIconButton
                             | BuiltinKind::UiRenderBmp
+                            | BuiltinKind::UiScrollBegin
+                            | BuiltinKind::UiScrollEnd
+                            | BuiltinKind::UiSetScroll
+                            | BuiltinKind::UiGetScroll
+                            | BuiltinKind::UiSlider
+                            | BuiltinKind::UiMouseX
+                            | BuiltinKind::UiMouseY
+                            | BuiltinKind::UiMouseDown
+                            | BuiltinKind::UiIsHovered
                     )
                 )
                 || args.iter().any(expr_uses_host_only)

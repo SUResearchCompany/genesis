@@ -1544,7 +1544,7 @@ fn test_v041_cli_version_and_help() {
         .expect("run genesis --version");
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("genesis 0.4.2"), "unexpected version: {}", stdout);
+    assert!(stdout.contains("genesis 0.5.0"), "unexpected version: {}", stdout);
 }
 
 #[test]
@@ -1559,7 +1559,12 @@ fn test_v041_all_shipped_examples_and_benchmarks_pass_check() {
         "examples/geodesic_q4_matvec.gen",
         "examples/ui_layout_bench.gen",
         "examples/su_dashboard_ui.gen",
+        "examples/ui_html_css_parity.gen",
         "examples/mod_demo/main.gen",
+        "std/ui/tokens.gen",
+        "std/ui/themes.gen",
+        "std/ui/layout.gen",
+        "std/ui/components.gen",
         "benchmarks/vs_cpp_rust/bench_genesis.gen",
     ];
     for rel in &files {
@@ -1983,6 +1988,470 @@ end
     let g = bytes[off + 1];
     let r = bytes[off + 2];
     assert!(g > r && g >= b, "expected Emerald Jade green-dominant dark canvas, got R={} G={} B={}", r, g, b);
+}
+
+// ============================================================
+// 10. Genesis v0.5 Tests (HTML+CSS Parity: Multi-Mixin, CSS Grid,
+//     Flex-Wrap, Word-Wrap, Scroll Clip, Z-Index, Backdrop Blur,
+//     Per-Side Borders, Sliders, Modular std/ui/components.gen)
+// ============================================================
+
+#[test]
+fn test_v05_multi_mixin_style_composition_diamond_and_validation() {
+    // 1. Multi-mixin composition with diamond DAG & left-to-right override cascade
+    let ok_src = r#"
+style RootToken
+  radius: 12
+  gap: 8
+end
+
+style GlassMixin : RootToken
+  bg: #FFFFFFC0
+  backdrop_blur: 14
+  opacity: 0.95
+  hover do
+    elevation: lifted
+  end
+end
+
+style PadMixin : RootToken
+  pad_t: 10
+  pad_r: 20
+  pad_b: 14
+  pad_l: 16
+  border_b: 2 #2563EB
+end
+
+style ComposedCard : GlassMixin, PadMixin
+  z_index: 50
+end
+
+fn main()
+  ui_begin_frame(400.0, 200.0)
+  ui_panel(ComposedCard) do
+    ui_text("Composed", ComposedCard)
+  end
+  ui_end_frame()
+end
+"#;
+    let typed = check_source(ok_src).expect("multi-mixin diamond composition must succeed");
+    let c = &typed.style_map["ComposedCard"];
+    assert_eq!(c.base.radius, 12.0);
+    assert_eq!(c.base.backdrop_blur, 14.0);
+    assert!((c.base.opacity - 0.95).abs() < 1e-4);
+    assert_eq!(c.base.pad_t, 10.0);
+    assert_eq!(c.base.pad_r, 20.0);
+    assert_eq!(c.base.pad_b, 14.0);
+    assert_eq!(c.base.pad_l, 16.0);
+    assert_eq!(c.base.border_mask, 4); // bottom-only bit2
+    assert_eq!(c.base.border_b, 2.0);
+    assert_eq!(c.base.z_index, 50);
+    assert!(c.has_hover);
+    assert_eq!(c.hover.elevation, 2); // lifted from GlassMixin
+
+    // 2. Reject cyclic multi-mixin inheritance
+    let cyc = r#"
+style A : B
+  gap: 4
+end
+style B : C
+  gap: 4
+end
+style C : A
+  gap: 4
+end
+"#;
+    assert!(check_source(cyc).unwrap_err().to_string().contains("cyclic style inheritance"));
+
+    // 3. Reject out-of-range opacity and invalid display enum
+    let bad_op = "style X\n  opacity: 1.5\nend\n";
+    assert!(check_source(bad_op).unwrap_err().to_string().contains("opacity"));
+
+    let bad_disp = "style X\n  display: table\nend\n";
+    assert!(check_source(bad_disp).unwrap_err().to_string().contains("invalid 'display'"));
+}
+
+#[test]
+fn test_v05_e2e_css_grid_equal_columns_and_flex_wrap() {
+    let src = r#"
+style GridBox
+  display: grid
+  grid_cols: 3
+  gap: 10
+  pad: 20
+  grow: 1
+end
+
+style Cell
+  height: 50
+  bg: #FFFFFF
+end
+
+style WrapRow
+  display: flex
+  layout: row
+  flex_wrap: true
+  width: 220
+  gap: 10
+end
+
+style Chip
+  width: 90
+  height: 30
+  bg: #2563EB
+end
+
+fn main()
+  # Frame 1: 3-col CSS Grid in 360px -> inner 320px -> 2*10 gap = 300 -> 100px per column!
+  ui_begin_frame(360.0, 200.0)
+  ui_panel(GridBox) do
+    ui_panel(Cell) do end
+    ui_panel(Cell) do end
+    ui_panel(Cell) do end
+    ui_panel(Cell) do end
+  end
+  ui_end_frame()
+  # Node 0=root, 1=GridBox, 2=c0, 3=c1, 4=c2, 5=c3 (row 2 col 0!)
+  assert abs(ui_box_w(2) - 100.0) < 0.5
+  assert abs(ui_box_x(2) - 20.0) < 0.5
+  assert abs(ui_box_x(3) - 130.0) < 0.5
+  assert abs(ui_box_x(4) - 240.0) < 0.5
+  assert abs(ui_box_x(5) - 20.0) < 0.5
+  assert abs(ui_box_y(5) - 80.0) < 0.5
+
+  # Frame 2: flex_wrap row width=220 with three 90px chips (gap 10):
+  # Row 1 fits 2 chips (90+10+90=190 <= 220), chip 3 wraps to row 2 (y=40)!
+  ui_begin_frame(300.0, 200.0)
+  ui_panel(WrapRow) do
+    ui_panel(Chip) do end
+    ui_panel(Chip) do end
+    ui_panel(Chip) do end
+  end
+  ui_end_frame()
+  assert abs(ui_box_x(2) - 0.0) < 0.5
+  assert abs(ui_box_x(3) - 100.0) < 0.5
+  assert abs(ui_box_x(4) - 0.0) < 0.5
+  assert abs(ui_box_y(4) - 40.0) < 0.5
+
+  println("V05_GRID_WRAP_OK")
+end
+"#;
+    let (code, stdout, stderr) = run_genesis_source(src, false);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("V05_GRID_WRAP_OK"), "stdout: {}", stdout);
+}
+
+#[test]
+fn test_v05_e2e_word_wrap_auto_height_reflow() {
+    let src = r#"
+style Card
+  layout: col
+  align: stretch
+  width: 220
+  pad: 12
+  bg: #FFFFFF
+end
+
+style Prose
+  font_size: 13
+  line_height: 1.5
+  wrap: true
+  color: #0F172A
+end
+
+fn main()
+  ui_begin_frame(400.0, 300.0)
+  ui_panel(Card) do
+    ui_text("Genesis v0.5 automatically wraps long multi-sentence paragraphs and reflows enclosing auto-height cards cleanly without manual height estimates.", Prose)
+  end
+  ui_end_frame()
+  # Node 1=Card, Node 2=Prose (width=196, line_h=19.5 -> >= 4 wrapped lines => h >= 78!)
+  assert ui_box_h(2) >= 75.0
+  assert ui_box_h(1) >= ui_box_h(2) + 23.0
+  println("V05_WORDWRAP_OK card_h=", ui_box_h(1), " text_h=", ui_box_h(2))
+end
+"#;
+    let (code, stdout, stderr) = run_genesis_source(src, false);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("V05_WORDWRAP_OK"), "stdout: {}", stdout);
+}
+
+#[test]
+fn test_v05_e2e_scroll_clipping_and_deterministic_scroll_offset() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v05_scroll_clip_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+style Canvas
+  layout: col
+  align: start
+  pad: 20
+  bg: #FFFFFF
+  grow: 1
+end
+
+style ScrollPane
+  layout: col
+  align: stretch
+  overflow: scroll
+  width: 200
+  height: 80
+  bg: #F1F5F9
+end
+
+style RedBlock
+  height: 60
+  bg: #EF4444
+end
+
+style BlueBlock
+  height: 60
+  bg: #2563EB
+end
+
+style GreenBlock
+  height: 60
+  bg: #10B981
+end
+
+fn main()
+  ui_set_scroll("box_s", 50.0)
+  ui_begin_frame(260.0, 180.0)
+  ui_panel(Canvas) do
+    ui_scroll_begin("box_s", ScrollPane)
+      ui_panel(RedBlock) do end
+      ui_panel(BlueBlock) do end
+      ui_panel(GreenBlock) do end
+    ui_scroll_end()
+  end
+  ui_end_frame()
+
+  # Node 2=ScrollPane (y=20..100), Node 3=RedBlock shifted by -50 -> y = -30!
+  assert abs(ui_get_scroll("box_s") - 50.0) < 0.5
+  assert abs(ui_box_y(3) - (-30.0)) < 0.5
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("V05_SCROLL_CLIP_OK")
+end
+"#,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, false);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("V05_SCROLL_CLIP_OK"), "stdout: {}", stdout);
+
+    let bytes = fs::read(&tmp_bmp).expect("read scroll clip bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    let w: usize = 260;
+    let h: usize = 180;
+    let stride = (w * 3 + 3) & !3;
+    let px = |x: usize, y: usize| -> (u8, u8, u8) {
+        let off = 54 + (h - 1 - y) * stride + x * 3;
+        (bytes[off + 2], bytes[off + 1], bytes[off]) // (R, G, B)
+    };
+    // Pixel (60, 120) is BELOW ScrollPane (y=20..100) where GreenBlock would overflow if unclipped!
+    // Must stay pure white #FFFFFF!
+    let (r, g, b) = px(60, 120);
+    assert!(r > 250 && g > 250 && b > 250, "overflow leaked below scroll clip! got RGB=({},{},{})", r, g, b);
+    // Pixel (60, 50) inside ScrollPane sees BlueBlock (y=30..90)
+    let (br, _bg, bb) = px(60, 50);
+    assert!(bb > 200 && br < 80, "expected scrolled BlueBlock inside viewport, got R={} B={}", br, bb);
+}
+
+#[test]
+fn test_v05_e2e_z_index_layering_and_backdrop_blur_glass() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v05_z_blur_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+style Canvas
+  layout: col
+  align: stretch
+  bg: #FFFFFF
+  grow: 1
+end
+
+style RedStripe
+  position: absolute
+  left: 40
+  top: 40
+  width: 60
+  height: 120
+  bg: #FF0000
+  z_index: 0
+end
+
+style GlassModal
+  position: absolute
+  left: 20
+  top: 60
+  width: 160
+  height: 80
+  bg: #FFFFFF80
+  backdrop_blur: 10
+  radius: 12
+  z_index: 100
+end
+
+fn main()
+  ui_begin_frame(200.0, 200.0)
+  ui_panel(Canvas) do
+    # Emit modal FIRST in tree order to prove z_index=100 sorts it ABOVE z_index=0 RedStripe!
+    ui_panel(GlassModal) do end
+    ui_panel(RedStripe) do end
+  end
+  ui_end_frame()
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("V05_ZBLUR_OK")
+end
+"#,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, false);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("V05_ZBLUR_OK"), "stdout: {}", stdout);
+
+    let bytes = fs::read(&tmp_bmp).expect("read zblur bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    let w: usize = 200;
+    let h: usize = 200;
+    let stride = (w * 3 + 3) & !3;
+    let px = |x: usize, y: usize| -> (u8, u8, u8) {
+        let off = 54 + (h - 1 - y) * stride + x * 3;
+        (bytes[off + 2], bytes[off + 1], bytes[off])
+    };
+    // At (70, 100) inside BOTH RedStripe (40..100) and GlassModal (20..180, y=60..140):
+    // Because GlassModal sorted on top with #FFFFFF80 over blurred red, G and B must be lifted > 100 (pink frosted tint, NOT raw #FF0000!)
+    let (r, g, b) = px(70, 100);
+    assert!(r > 220 && g > 100 && b > 100, "expected frosted glass overlay over red stripe, got RGB=({},{},{})", r, g, b);
+    // At (105, 100) 5px outside RedStripe right edge (x=100) INSIDE GlassModal:
+    // Backdrop blur spreads a soft red tint past x=100 so R > G!
+    let (r2, g2, _b2) = px(105, 100);
+    assert!(r2 > g2 + 8, "expected separable backdrop blur bleed past red edge, got R={} G={}", r2, g2);
+}
+
+#[test]
+fn test_v05_e2e_slider_interaction_and_per_side_borders() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v05_slider_border_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+style Canvas
+  layout: col
+  align: start
+  pad: 20
+  gap: 16
+  bg: #FFFFFF
+  grow: 1
+end
+
+style LeftAccentBox
+  width: 160
+  height: 40
+  bg: #F8FAFC
+  border_l: 4 #2563EB
+end
+
+style SliderTrack
+  width: 200
+  height: 24
+  bg: #CBD5E1
+end
+
+fn main()
+  # Frame 1 registers slider hitbox at x=20..220 (usable 28..212, center x=120 -> 0.5)
+  ui_begin_frame(260.0, 160.0)
+  ui_panel(Canvas) do
+    ui_panel(LeftAccentBox) do end
+    let v1 = ui_slider("s1", 0.2, SliderTrack, 0xFF2563EB, 0xFFFFFFFF)
+    assert abs(v1 - 0.2) < 0.01
+  end
+  ui_end_frame()
+
+  # Frame 2 drags slider to x=166 ((166 - 28) / 184 = 0.75!)
+  ui_set_mouse(166.0, 86.0, true, true)
+  ui_begin_frame(260.0, 160.0)
+  ui_panel(Canvas) do
+    ui_panel(LeftAccentBox) do end
+    let v2 = ui_slider("s1", 0.2, SliderTrack, 0xFF2563EB, 0xFFFFFFFF)
+    assert abs(v2 - 0.75) < 0.03
+  end
+  ui_end_frame()
+  let ok = ui_render_bmp("{path}")
+  assert ok
+  println("V05_SLIDER_BORDER_OK")
+end
+"#,
+        path = tmp_path_escaped
+    );
+    let (code, stdout, stderr) = run_genesis_source(&src, false);
+    assert_eq!(code, 0, "stderr: {}", stderr);
+    assert!(stdout.contains("V05_SLIDER_BORDER_OK"), "stdout: {}", stdout);
+
+    let bytes = fs::read(&tmp_bmp).expect("read slider/border bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    let w: usize = 260;
+    let h: usize = 160;
+    let stride = (w * 3 + 3) & !3;
+    let px = |x: usize, y: usize| -> (u8, u8, u8) {
+        let off = 54 + (h - 1 - y) * stride + x * 3;
+        (bytes[off + 2], bytes[off + 1], bytes[off])
+    };
+    // LeftAccentBox at x=20..180, y=20..60 has border_l=4 #2563EB (blue), NO border_r!
+    let (lr, _lg, lb) = px(21, 40);
+    let (rr, rg, rb) = px(178, 40);
+    assert!(lb > 200 && lr < 80, "expected cobalt left border, got R={} B={}", lr, lb);
+    assert!(rr > 240 && rg > 240 && rb > 240, "right edge must have NO border, got RGB=({},{},{})", rr, rg, rb);
+}
+
+#[test]
+fn test_v05_e2e_std_ui_components_and_parity_showcase_bmp() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v05_parity_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let example = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/ui_html_css_parity.gen");
+    let out = Command::new(genesis_bin())
+        .args([
+            "run",
+            example.to_str().unwrap(),
+            "--release",
+            "--",
+            "--screenshot",
+            tmp_bmp.to_str().unwrap(),
+        ])
+        .output()
+        .expect("run ui_html_css_parity.gen");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("Theme:        Diamond Light"), "stdout: {}", stdout);
+    let bytes = fs::read(&tmp_bmp).expect("read parity bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    assert_eq!(&bytes[0..2], b"BM");
+    // 1440 * 900 * 3 + 54 = 3,888,054 bytes
+    assert_eq!(bytes.len(), 3_888_054, "expected exact 1440x900 24-bit BMP size");
 }
 
 

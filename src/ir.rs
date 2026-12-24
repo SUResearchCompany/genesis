@@ -1625,6 +1625,7 @@ impl<'a> FnIrBuilder<'a> {
                             BuiltinKind::FileWriteBytes => "builtin.file_write_bytes",
                             BuiltinKind::FileSize => "builtin.file_size",
                             BuiltinKind::FileReadRange => "builtin.file_read_range",
+                            BuiltinKind::ExecCmd => "builtin.exec_cmd",
                             BuiltinKind::ArgCount => "builtin.arg_count",
                             BuiltinKind::ArgGet => "builtin.arg_get",
                             BuiltinKind::BytesNew => "builtin.bytes_new",
@@ -1655,6 +1656,15 @@ impl<'a> FnIrBuilder<'a> {
                             BuiltinKind::UiIcon => "builtin.ui_icon",
                             BuiltinKind::UiIconButton => "builtin.ui_icon_button",
                             BuiltinKind::UiRenderBmp => "builtin.ui_render_bmp",
+                            BuiltinKind::UiScrollBegin => "builtin.ui_scroll_begin",
+                            BuiltinKind::UiScrollEnd => "builtin.ui_scroll_end",
+                            BuiltinKind::UiSetScroll => "builtin.ui_set_scroll",
+                            BuiltinKind::UiGetScroll => "builtin.ui_get_scroll",
+                            BuiltinKind::UiSlider => "builtin.ui_slider",
+                            BuiltinKind::UiMouseX => "builtin.ui_mouse_x",
+                            BuiltinKind::UiMouseY => "builtin.ui_mouse_y",
+                            BuiltinKind::UiMouseDown => "builtin.ui_mouse_down",
+                            BuiltinKind::UiIsHovered => "builtin.ui_is_hovered",
                         };
                         let dst = if expr.ty == Type::Void {
                             None

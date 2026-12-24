@@ -1,8 +1,8 @@
 [package]
 name = "genesis"
-version = "0.4.2"
+version = "0.5.0"
 edition = "2021"
-description = "Genesis v0.4.2 — High-performance systems, AI runtime, game-dev, and native UI language with genesis-ui (2D SDF vector icons, plush soft-neumorphism, diagonal gradients, variable font weights, alpha hairlines, zero-malloc Flexbox), SoA, explicit zero-GC arenas, optional sub-ms generational GC, 64-bit streaming file I/O, 3D Cayley rotors, canonical SSA IR, and unified C17 + CUDA codegen."
+description = "Genesis v0.5 — High-performance systems, AI runtime, game-dev, and native UI language with genesis-ui v0.5 (CSS Grid, multi-mixin styles, backdrop blur, z-index, scroll clipping, word-wrap, 2D SDF vector icons, plush soft-neumorphism), modular std/ui/, SoA, explicit zero-GC arenas, optional sub-ms generational GC, 64-bit streaming file I/O, 3D Cayley rotors, canonical SSA IR, and unified C17 + CUDA codegen."
 license = "MIT"
 
 [lib]

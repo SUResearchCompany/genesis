@@ -65,7 +65,7 @@ fn load_module_recursive(
     for item in program.items {
         match item {
             ast::Item::Import(rel_path, _span) => {
-                let target = parent.join(&rel_path);
+                let target = resolve_import_path(parent, &rel_path);
                 load_module_recursive(&target, visited, out_items)?;
             }
             other => local_items.push(other),
@@ -73,6 +73,40 @@ fn load_module_recursive(
     }
     out_items.extend(local_items);
     Ok(())
+}
+
+fn resolve_import_path(parent: &Path, rel_path: &str) -> PathBuf {
+    let direct = parent.join(rel_path);
+    if direct.exists() {
+        return direct;
+    }
+    // Walk up ancestor directories so `import "std/ui/themes.gen"` works from examples/ or nested subdirs
+    let mut cur = parent.parent();
+    while let Some(anc) = cur {
+        let cand = anc.join(rel_path);
+        if cand.exists() {
+            return cand;
+        }
+        cur = anc.parent();
+    }
+    let cwd_cand = PathBuf::from(rel_path);
+    if cwd_cand.exists() {
+        return cwd_cand;
+    }
+    // Also check relative to the genesis binary's ancestor directories (e.g., target/release/genesis.exe -> repo root)
+    if let Ok(exe) = std::env::current_exe() {
+        let mut ecur = exe.parent();
+        for _ in 0..4 {
+            if let Some(dir) = ecur {
+                let cand = dir.join(rel_path);
+                if cand.exists() {
+                    return cand;
+                }
+                ecur = dir.parent();
+            }
+        }
+    }
+    direct
 }
 
 /// Run Lexer + Parser + Semantic/Type/Arena-Escape Checker on in-memory Genesis source code.

@@ -123,7 +123,7 @@ pub struct StyleProp {
 #[derive(Debug, Clone)]
 pub struct StyleDef {
     pub name: String,
-    pub parent: Option<String>,
+    pub parents: Vec<String>,
     pub props: Vec<StyleProp>,
     pub hover_props: Vec<StyleProp>,
     pub active_props: Vec<StyleProp>,

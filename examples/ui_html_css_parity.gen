@@ -1,0 +1,503 @@
+# Genesis v0.5 — Modern HTML + CSS Parity & Modular `std/ui/` Kitchen-Sink Showcase (1440x900)
+# Proves EVERY v0.5 capability live:
+#   - Multi-mixin style composition (`style ParityCard : GenUiDiamondCard, MixinPaddedLg`)
+#   - True 3-column & 2-column CSS Grid (`display: grid`, `grid_cols: 3 | 2`)
+#   - Flex-wrapping chip bar (`flex_wrap: true`)
+#   - Automatic multi-line word wrapping (`wrap: true`, `line_height: 1.48`)
+#   - Directional padding/margin & per-side borders (`border_b`, `border_l`)
+#   - Interactive HTML-equivalent controls (`ui_tab_strip`, `ui_input_box`, `ui_toggle_switch`,
+#     `ui_checkbox`, `ui_slider_row`, `ui_chip`, `ui_progress_bar`, `ui_code_panel`, `ui_alert`, `ui_avatar`)
+#   - Clipped scrollable viewport (`overflow: scroll` + `ui_scroll_begin` + native scrollbar thumb)
+#   - Absolute-positioned frosted-glass overlay (`position: absolute`, `z_index: 100`, `backdrop_blur: 14`)
+
+import "std/ui/components.gen"
+
+# ---- Multi-Mixin Composed Page Styles ----
+
+style ParityShell : GenUiDiamondCanvas
+  layout: col
+  align: stretch
+  grow: 1
+  gap: 0
+end
+
+style ParityShellDark : GenUiCosmicCanvas
+  layout: col
+  align: stretch
+  grow: 1
+  gap: 0
+end
+
+style TopNavLight
+  layout: row
+  align: center
+  justify: space_between
+  pad: 12 28
+  bg: #FFFFFFE8
+  border_b: 1 #0F172A14
+end
+
+style TopNavDark < TopNavLight
+  bg: #111B33E8
+  border_b: 1 #B4D7FF1A
+end
+
+style WorkspaceBody
+  layout: col
+  align: stretch
+  grow: 1
+  pad: 22 28
+  gap: 18
+end
+
+style HeroCardLight : GenUiDiamondCard, MixinPaddedLg
+  gap: 12
+end
+
+style HeroCardDark : GenUiCosmicCard, MixinPaddedLg
+  gap: 12
+end
+
+style LowerGrid2 : UiGrid2
+  grow: 1
+  gap: 18
+end
+
+style FeedScrollLight : UiScrollBoxLight
+  height: 274
+  gap: 9
+end
+
+style FeedScrollDark : UiScrollBoxDark
+  height: 274
+  gap: 9
+end
+
+style FeedItemLight
+  layout: row
+  align: center
+  justify: space_between
+  pad: 10 12
+  bg: #FFFFFF
+  border: 1 #0F172A10
+  radius: 10
+  elevation: soft
+end
+
+style FeedItemDark < FeedItemLight
+  bg: #15213D
+  border: 1 #B4D7FF1A
+end
+
+style FeedLeftCol
+  layout: col
+  align: start
+  gap: 2
+  grow: 1
+end
+
+style TitleStack
+  layout: col
+  align: start
+  gap: 2
+end
+
+style HeroTitleLight
+  color: #0F172A
+  font_size: 20
+  weight: bold
+end
+
+style HeroTitleDark < HeroTitleLight
+  color: #F8FAFC
+end
+
+style GlassToastLight : UiVStack, UiGlassSurfaceLight
+  position: absolute
+  right: 44
+  bottom: 32
+  width: 396
+  pad: 16 18
+  gap: 8
+  z_index: 100
+end
+
+style GlassToastDark : UiVStack, UiGlassSurfaceDark
+  position: absolute
+  right: 44
+  bottom: 32
+  width: 396
+  pad: 16 18
+  gap: 8
+  z_index: 100
+end
+
+style MiniStatWellLight
+  layout: col
+  align: start
+  gap: 2
+  pad: 8 10
+  bg: #F3F7FD
+  border: 1 #0F172A10
+  radius: 8
+  elevation: inset
+end
+
+style MiniStatWellDark < MiniStatWellLight
+  bg: #0E172C
+  border: 1 #B4D7FF18
+end
+
+style MiniStatNumLight
+  color: #2563EB
+  font_size: 14
+  weight: bold
+end
+
+style MiniStatNumDark < MiniStatNumLight
+  color: #38BDF8
+end
+
+style SubtleDimmed
+  opacity: 0.72
+end
+
+style MiniBtnBar
+  layout: row
+  align: center
+  justify: start
+  gap: 10
+  margin_t: 4
+end
+
+style AvatarStack
+  layout: row
+  align: center
+  gap: 6
+end
+
+fn feed_row(icon: str, icon_col: u32, title: str, detail: str, badge_txt: str, badge_var: str, th: GenUiTheme)
+  if th.dark then
+    ui_panel(FeedItemDark) do
+      ui_panel(UiHStack) do
+        ui_icon(icon, 15.0, icon_col)
+        ui_panel(FeedLeftCol) do
+          ui_text(title, th.body)
+          ui_text(detail, th.muted)
+        end
+      end
+      ui_badge(badge_txt, badge_var, true)
+    end
+  else
+    ui_panel(FeedItemLight) do
+      ui_panel(UiHStack) do
+        ui_icon(icon, 15.0, icon_col)
+        ui_panel(FeedLeftCol) do
+          ui_text(title, th.body)
+          ui_text(detail, th.muted)
+        end
+      end
+      ui_badge(badge_txt, badge_var, false)
+    end
+  end
+end
+
+fn render_parity_frame(
+  w: f32,
+  h: f32,
+  th: GenUiTheme,
+  active_tab: i32,
+  opt_sdf: bool,
+  opt_arena: bool,
+  chk_style: bool,
+  chk_zero: bool,
+  slider_val: f32,
+  chip_sel: i32,
+  show_toast: bool
+) -> i32
+  var next_tab = active_tab
+  ui_begin_frame(w, h)
+
+  if th.dark then
+    ui_begin(ParityShellDark)
+  else
+    ui_begin(ParityShell)
+  end
+
+    # ---- 1. Top Navigation Header (Per-Side `border_b`, Tab Strip, Avatars, Primary CTA) ----
+    if th.dark then ui_begin(TopNavDark) else ui_begin(TopNavLight) end
+      ui_panel(UiHStack) do
+        ui_icon("geodesic", 20.0, th.accent_argb)
+        ui_panel(TitleStack) do
+          ui_text("genesis-ui v0.5", th.title)
+          ui_text("Modern HTML + CSS Parity Engine", th.muted)
+        end
+        ui_badge("ZERO ELECTRON", "info", th.dark)
+      end
+
+      next_tab = ui_tab_strip("top_nav", "Overview", "CSS Grid", "Controls", "Glass Layers", active_tab, th.dark)
+
+      ui_panel(UiHStack) do
+        ui_panel(AvatarStack) do
+          ui_avatar("SU", "blue")
+          ui_avatar("GN", "emerald")
+          ui_avatar("UI", "rose")
+        end
+        ui_btn("btn_docs", "Inspect IR", "secondary", th)
+        ui_btn("btn_launch", "Build Native", "primary", th)
+      end
+    ui_end()
+
+    # ---- 2. Main Workspace Body ----
+    ui_panel(WorkspaceBody) do
+      # Page Header Row
+      ui_panel(UiHStackBetween) do
+        ui_panel(TitleStack) do
+          if th.dark then
+            ui_text("Native Desktop UI with Modern CSS Physics", HeroTitleDark)
+          else
+            ui_text("Native Desktop UI with Modern CSS Physics", HeroTitleLight)
+          end
+          ui_text("Multi-mixin styles, 3-column CSS Grid, word-wrap reflow, clipped scrollboxes & frosted glass — 0 heap allocs/frame.", th.muted)
+        end
+        ui_panel(UiHStack) do
+          ui_badge("20k+ FPS Layout", "success", th.dark)
+          ui_badge(th.name, "neutral", th.dark)
+        end
+      end
+
+      # ---- 3. True 3-Column CSS Grid (`display: grid`, `grid_cols: 3`) ----
+      ui_panel(UiGrid3) do
+        # Grid Cell 1: Multi-Mixin Composition + Wrapped Prose + Flex-Wrap Chips
+        if th.dark then ui_begin(HeroCardDark) else ui_begin(HeroCardLight) end
+          if th.dark then ui_begin(UiCardHeadRowDark) else ui_begin(UiCardHeadRow) end
+            ui_panel(UiHStack) do
+              ui_icon("grid", 15.0, th.accent_argb)
+              ui_text("CSS Grid & Mixins", th.title)
+            end
+            ui_badge("3-Col Auto", "info", th.dark)
+          ui_end()
+          if th.dark then
+            ui_text("Stack multiple reusable style mixins with `style Card : Base, Glass, PaddedLg`. Wrapped paragraphs automatically measure and expand equal-height CSS Grid rows with zero manual height math.", UiProseDark)
+          else
+            ui_text("Stack multiple reusable style mixins with `style Card : Base, Glass, PaddedLg`. Wrapped paragraphs automatically measure and expand equal-height CSS Grid rows with zero manual height math.", UiProseLight)
+          end
+          ui_text("Flex-Wrap Utility Chips (`flex_wrap: true`):", th.muted)
+          ui_panel(UiHStackWrap) do
+            ui_chip("ch_0", "CSS Grid", chip_sel == 0, th.dark)
+            ui_chip("ch_1", "Multi-Mixin", chip_sel == 1, th.dark)
+            ui_chip("ch_2", "Backdrop Blur", chip_sel == 2, th.dark)
+            ui_chip("ch_3", "Word Wrap", chip_sel == 3, th.dark)
+            ui_chip("ch_4", "Z-Index", chip_sel == 4, th.dark)
+            ui_chip("ch_5", "Scroll Clip", chip_sel == 5, th.dark)
+          end
+          ui_spacer(1.0)
+          ui_panel(UiGrid2) do
+            if th.dark then
+              ui_panel(MiniStatWellDark) do
+                ui_text("55 CSS Props", MiniStatNumDark)
+                ui_text("Compile-time validated", th.muted)
+              end
+              ui_panel(MiniStatWellDark) do
+                ui_text("0 ns Parse", MiniStatNumDark)
+                ui_text("Static GenStyle structs", th.muted)
+              end
+            else
+              ui_panel(MiniStatWellLight) do
+                ui_text("55 CSS Props", MiniStatNumLight)
+                ui_text("Compile-time validated", th.muted)
+              end
+              ui_panel(MiniStatWellLight) do
+                ui_text("0 ns Parse", MiniStatNumLight)
+                ui_text("Static GenStyle structs", th.muted)
+              end
+            end
+          end
+        ui_end()
+
+        # Grid Cell 2: Semantic Interactive HTML Form Controls
+        if th.dark then ui_begin(HeroCardDark) else ui_begin(HeroCardLight) end
+          if th.dark then ui_begin(UiCardHeadRowDark) else ui_begin(UiCardHeadRow) end
+            ui_panel(UiHStack) do
+              ui_icon("sliders", 15.0, th.accent_argb)
+              ui_text("Interactive Controls", th.title)
+            end
+            ui_badge("std/ui", "success", th.dark)
+          ui_end()
+          ui_input_box("inp_search", "style GlassToast : UiVStack, UiGlass", "Search style tokens...", true, th)
+          ui_toggle_switch("tog_sdf", "SDF Anti-Aliased Surfaces", opt_sdf, th)
+          ui_toggle_switch("tog_arena", "Zero-Malloc Frame Arena", opt_arena, th)
+          ui_checkbox("chk_st", "Compile-time style & mixin validation", chk_style, th)
+          ui_checkbox("chk_el", "Elide UI runtime on compute kernels", chk_zero, th)
+          ui_slider_row("sld_blur", "Frosted Backdrop Blur Radius", slider_val, "14 px", th)
+        ui_end()
+
+        # Grid Cell 3: Progress Telemetry + Monospace Code Specimen
+        if th.dark then ui_begin(HeroCardDark) else ui_begin(HeroCardLight) end
+          if th.dark then ui_begin(UiCardHeadRowDark) else ui_begin(UiCardHeadRow) end
+            ui_panel(UiHStack) do
+              ui_icon("layers", 15.0, th.accent_argb)
+              ui_text("Pipeline & Code", th.title)
+            end
+            ui_badge("0 B/frame", "warn", th.dark)
+          ui_end()
+          ui_progress_bar("Flexbox + Grid 3-Pass Solver", "48.3 us", 0.96, "primary", th)
+          ui_progress_bar("Separable Frosted Glass Blur", "0.35 ms", 0.88, "violet", th)
+          ui_progress_bar("Static Style Coverage", "100%", 1.00, "success", th)
+          ui_code_panel(
+            "overlay_card.gen",
+            "GENESIS",
+            "style GlassCard : UiVStack, UiGlass",
+            "  position: absolute; z_index: 100",
+            "  backdrop_blur: 14; wrap: true",
+            "end",
+            th
+          )
+        ui_end()
+      end
+
+      # ---- 4. Lower 2-Column CSS Grid: Scrollable Viewport + Semantic Alerts ----
+      ui_panel(LowerGrid2) do
+        # Left Card: Scrollable Clipped Event Stream (`overflow: scroll` + scrollbar thumb)
+        if th.dark then ui_begin(HeroCardDark) else ui_begin(HeroCardLight) end
+          if th.dark then ui_begin(UiCardHeadRowDark) else ui_begin(UiCardHeadRow) end
+            ui_panel(UiHStack) do
+              ui_icon("terminal", 15.0, th.accent_argb)
+              ui_text("Scrollable Event Feed (`overflow: scroll`)", th.title)
+            end
+            ui_badge("Clipped • Wheel", "info", th.dark)
+          ui_end()
+
+          if th.dark then
+            ui_scroll_box("parity_feed", FeedScrollDark)
+          else
+            ui_scroll_box("parity_feed", FeedScrollLight)
+          end
+            feed_row("check_circle", 0xFF10B981, "Pass 1: Multi-Mixin Topological Style Cascade", "Resolved 58 static GenStyle structs in 0.2 ms", "STATIC", "success", th)
+            feed_row("grid", 0xFF2563EB, "Pass 2a/2b: CSS Grid & Word-Wrap Reflow", "3-col grid cells stretched to exact wrapped paragraph height", "REFLOW", "info", th)
+            feed_row("layers", 0xFF7C3AED, "Pass 3: Z-Index Stacking Context Sort", "Elevated z_index: 100 glass toast above base content", "LAYERED", "info", th)
+            feed_row("sparkle", 0xFF0EA5E9, "Separable 2-Pass Frosted Backdrop Blur", "14px Gaussian-equivalent blur clipped to rounded SDF mask", "GLASS", "success", th)
+            feed_row("sliders", 0xFFF59E0B, "Interactive Slider, Toggle & Checkbox Sync", "Clipped hitboxes prevent off-viewport scroll clicks", "INPUT", "warn", th)
+            feed_row("terminal", 0xFF64748B, "Native Win32 ClearType UTF-8 Typography", "Segoe UI Variable + Consolas with IntersectClipRect", "GDI", "neutral", th)
+            feed_row("geodesic", 0xFF2563EB, "Zero-GC Compute Law Preserved", "Non-UI .gen kernels emit 0 bytes of UI runtime", "VERIFIED", "success", th)
+          ui_scroll_end()
+        ui_end()
+
+        # Right Card: Semantic Alerts (Per-Side `border_l`), Button Variants & Space under Floating Glass Modal
+        if th.dark then ui_begin(HeroCardDark) else ui_begin(HeroCardLight) end
+          if th.dark then ui_begin(UiCardHeadRowDark) else ui_begin(UiCardHeadRow) end
+            ui_panel(UiHStack) do
+              ui_icon("bell", 15.0, th.accent_argb)
+              ui_text("Semantic Alerts & Button System", th.title)
+            end
+            ui_badge("Per-Side Borders", "neutral", th.dark)
+          ui_end()
+
+          ui_alert(
+            "info",
+            "Per-Side CSS Borders (`border_l: 3.5`)",
+            "Accent stripes, tab underlines, and header dividers render directly on any panel with zero wrapper boxes or extra layout nodes.",
+            th
+          )
+          ui_alert(
+            "success",
+            "8 Curated Coolors Themes + Zero-Cost Style Refs",
+            "Every component in `std/ui/components.gen` adapts automatically to Diamond Light, Cosmic Sapphire, Aurora, Glacial, Twilight, Opal, Ruby, and Emerald.",
+            th
+          )
+          ui_panel(MiniBtnBar) do
+            ui_btn("b_prim", "Primary Action", "primary", th)
+            ui_btn("b_sec", "Secondary", "secondary", th)
+            ui_btn("b_gh", "Ghost Link", "ghost", th)
+            ui_btn("b_dng", "Reset State", "danger", th)
+          end
+          ui_panel(SubtleDimmed) do
+            if th.dark then
+              ui_text("Opacity 0.72 • Frosted glass overlaps below-right via `position: absolute` + `z_index: 100`.", UiProseMutedDark)
+            else
+              ui_text("Opacity 0.72 • Frosted glass overlaps below-right via `position: absolute` + `z_index: 100`.", UiProseMutedLight)
+            end
+          end
+        ui_end()
+      end
+    end
+
+    # ---- 5. Floating Frosted-Glass Overlay (`position: absolute`, `z_index: 100`, `backdrop_blur: 14`) ----
+    if show_toast then
+      if th.dark then ui_begin(GlassToastDark) else ui_begin(GlassToastLight) end
+        ui_panel(UiHStackBetween) do
+          ui_panel(UiHStack) do
+            ui_icon("sparkle", 16.0, th.accent_argb)
+            ui_text("Frosted Glass Overlay", th.title)
+          end
+          ui_badge("z_index: 100", "info", th.dark)
+        end
+        if th.dark then
+          ui_text("Real separable `backdrop_blur: 14` blurs the buttons and text beneath this absolute-positioned panel while keeping foreground ClearType typography razor-sharp.", UiProseDark)
+        else
+          ui_text("Real separable `backdrop_blur: 14` blurs the buttons and text beneath this absolute-positioned panel while keeping foreground ClearType typography razor-sharp.", UiProseLight)
+        end
+        ui_panel(UiHStackBetween) do
+          ui_text("Zero Electron • Native Win32", th.muted)
+          ui_btn("btn_toast_ok", "Awesome", "primary", th)
+        end
+      ui_end()
+    end
+
+  ui_end()
+  ui_end_frame()
+  return next_tab
+end
+
+fn main()
+  var mode_window = false
+  var out_path = "examples/ui_html_css_parity.bmp"
+  var theme_id: i32 = 0
+
+  let argc = arg_count()
+  for i in 1..argc do
+    let a = arg_get(i)
+    if a == "--window" then
+      mode_window = true
+    elsif (a == "--out" or a == "--screenshot") and (i + 1) < argc then
+      let nxt = arg_get(i + 1)
+      if nxt != "--window" and nxt != "--screenshot" and nxt != "--out" and nxt != "--theme" then
+        out_path = nxt
+      end
+    elsif a == "--theme" and (i + 1) < argc then
+      theme_id = gen_ui_theme_id(arg_get(i + 1))
+    end
+  end
+
+  let th = gen_ui_theme(theme_id)
+  if mode_window then
+    if ui_window_open("Genesis v0.5 — Modern HTML+CSS Parity Showcase", 1440, 900) then
+      var tab: i32 = 0
+      var s_val: f32 = 0.72
+      var opt_sdf = true
+      var opt_arena = true
+      var chk_st = true
+      var chk_zr = true
+      var chip_sel: i32 = 0
+      var show_toast = true
+      while ui_window_poll() do
+        let w = ui_window_width()
+        let h = ui_window_height()
+        tab = render_parity_frame(w, h, th, tab, opt_sdf, opt_arena, chk_st, chk_zr, s_val, chip_sel, show_toast)
+        ui_window_present()
+      end
+    end
+  else
+    # Deterministic headless render with scrolled feed (`34 px`) to showcase scroll clipping + scrollbar thumb!
+    ui_set_scroll("parity_feed", 34.0)
+    render_parity_frame(1440.0, 900.0, th, 0, true, true, true, true, 0.72, 0, true)
+    render_parity_frame(1440.0, 900.0, th, 0, true, true, true, true, 0.72, 0, true)
+    let ok = ui_render_bmp(out_path)
+    assert ok
+    println("=== Genesis v0.5: HTML+CSS Parity Showcase Rendered ===")
+    println("Theme:        ", th.name)
+    println("Output BMP:   ", out_path)
+    println("UI Boxes:     ", ui_box_count())
+    println("Layout Time:  ", ui_layout_us(), " us")
+  end
+end

@@ -231,13 +231,19 @@ impl<'a> Parser<'a> {
     fn parse_style(&mut self) -> Result<StyleDef, ParseError> {
         let start = self.expect(&TokenKind::Style)?.span;
         let (name, _) = self.expect_ident()?;
-        let parent = if matches!(self.peek_kind(), TokenKind::Lt) {
+        let mut parents = Vec::new();
+        if matches!(self.peek_kind(), TokenKind::Lt | TokenKind::Colon) {
             self.advance();
-            let (pname, _) = self.expect_ident()?;
-            Some(pname)
-        } else {
-            None
-        };
+            loop {
+                let (pname, _) = self.expect_ident()?;
+                parents.push(pname);
+                if matches!(self.peek_kind(), TokenKind::Comma) {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+        }
         self.skip_newlines();
 
         let mut props = Vec::new();
@@ -272,7 +278,7 @@ impl<'a> Parser<'a> {
         let end = self.expect(&TokenKind::End)?.span;
         Ok(StyleDef {
             name,
-            parent,
+            parents,
             props,
             hover_props,
             active_props,

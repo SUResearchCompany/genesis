@@ -1619,6 +1619,8 @@ impl<'a> FnIrBuilder<'a> {
                             BuiltinKind::StrConcat => "builtin.str_concat",
                             BuiltinKind::StrEq => "builtin.str_eq",
                             BuiltinKind::StrSlice => "builtin.str_slice",
+                            BuiltinKind::StrFromInt => "builtin.str_from_int",
+                            BuiltinKind::StrFromFloat => "builtin.str_from_float",
                             BuiltinKind::BytesToStr => "builtin.bytes_to_str",
                             BuiltinKind::StrToBytes => "builtin.str_to_bytes",
                             BuiltinKind::FileReadBytes => "builtin.file_read_bytes",
@@ -1665,6 +1667,8 @@ impl<'a> FnIrBuilder<'a> {
                             BuiltinKind::UiMouseY => "builtin.ui_mouse_y",
                             BuiltinKind::UiMouseDown => "builtin.ui_mouse_down",
                             BuiltinKind::UiIsHovered => "builtin.ui_is_hovered",
+                            BuiltinKind::UiCanvasBlit => "builtin.ui_canvas_blit",
+                            BuiltinKind::UiKeyDown => "builtin.ui_key_down",
                         };
                         let dst = if expr.ty == Type::Void {
                             None

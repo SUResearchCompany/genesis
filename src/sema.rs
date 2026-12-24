@@ -490,6 +490,8 @@ pub enum BuiltinKind {
     StrConcat,
     StrEq,
     StrSlice,
+    StrFromInt,
+    StrFromFloat,
     BytesToStr,
     StrToBytes,
     FileReadBytes,
@@ -538,6 +540,8 @@ pub enum BuiltinKind {
     UiMouseY,
     UiMouseDown,
     UiIsHovered,
+    UiCanvasBlit,
+    UiKeyDown,
 }
 
 #[derive(Debug, Clone)]
@@ -3596,6 +3600,63 @@ impl Checker {
                     span,
                 });
             }
+            "str_from_int" => {
+                self.require_not_kernel("'str_from_int(v)'", span)?;
+                if args.len() != 1 {
+                    return Err(SemaError {
+                        message: format!("'str_from_int(v)' takes 1 argument, found {}", args.len()),
+                        span,
+                    });
+                }
+                let tv = self.check_expr(&args[0], Some(&Type::I64))?;
+                if !tv.ty.is_int() {
+                    return Err(SemaError {
+                        message: format!("'str_from_int' expects integer, found '{}'", tv.ty),
+                        span: args[0].span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::StrFromInt),
+                        args: vec![tv],
+                    },
+                    ty: Type::Str,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "str_from_float" => {
+                self.require_not_kernel("'str_from_float(v, decimals)'", span)?;
+                if args.len() != 2 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'str_from_float(v, decimals)' takes 2 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tv = self.check_expr(&args[0], Some(&Type::F64))?;
+                let td = self.check_expr(&args[1], Some(&Type::I32))?;
+                if !tv.ty.is_numeric() || !td.ty.is_int() {
+                    return Err(SemaError {
+                        message: format!(
+                            "'str_from_float' expects (numeric, int), found ({}, {})",
+                            tv.ty, td.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::StrFromFloat),
+                        args: vec![tv, td],
+                    },
+                    ty: Type::Str,
+                    arena_origin: None,
+                    span,
+                });
+            }
             "bytes_new" | "gc_buf" => {
                 self.require_not_kernel(&format!("'{}(n)'", callee), span)?;
                 if args.len() != 1 {
@@ -3853,6 +3914,19 @@ impl Checker {
                     span,
                 });
             }
+            _ => {}
+        }
+        self.check_call_ui_or_user(callee, args, span)
+    }
+
+    #[inline(never)]
+    fn check_call_ui_or_user(
+        &mut self,
+        callee: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Result<TypedExpr, SemaError> {
+        match callee {
             // ---- v0.4 First-Class Immediate-Mode Flexbox UI & Native Win32 Renderer ----
             "ui_begin_frame" => {
                 self.require_ui_not_kernel("'ui_begin_frame(w, h)'", span)?;
@@ -4538,9 +4612,88 @@ impl Checker {
                     span,
                 });
             }
+            "ui_canvas_blit" => {
+                self.require_ui_not_kernel("'ui_canvas_blit(pixels_col, src_w, src_h)'", span)?;
+                if args.len() != 3 {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_canvas_blit(pixels_col, src_w, src_h)' takes 3 arguments, found {}",
+                            args.len()
+                        ),
+                        span,
+                    });
+                }
+                let tpx = self.check_expr(&args[0], None)?;
+                let tw = self.check_expr(&args[1], Some(&Type::I32))?;
+                let th = self.check_expr(&args[2], Some(&Type::I32))?;
+                match &tpx.kind {
+                    TypedExprKind::SoaColumn { elem_ty, .. } if *elem_ty == Type::U32 => {}
+                    _ => {
+                        return Err(SemaError {
+                            message: format!(
+                                "'ui_canvas_blit' arg 1 must be a 'u32' SoA column (e.g. 'fb.px'), found '{}'",
+                                tpx.ty
+                            ),
+                            span: args[0].span,
+                        });
+                    }
+                }
+                if !tw.ty.is_int() || !th.ty.is_int() {
+                    return Err(SemaError {
+                        message: format!(
+                            "'ui_canvas_blit' width/height must be integers, found ({}, {})",
+                            tw.ty, th.ty
+                        ),
+                        span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiCanvasBlit),
+                        args: vec![tpx, tw, th],
+                    },
+                    ty: Type::Void,
+                    arena_origin: None,
+                    span,
+                });
+            }
+            "ui_key_down" => {
+                self.require_ui_not_kernel("'ui_key_down(vk)'", span)?;
+                if args.len() != 1 {
+                    return Err(SemaError {
+                        message: format!("'ui_key_down(vk)' takes 1 argument, found {}", args.len()),
+                        span,
+                    });
+                }
+                let tvk = self.check_expr(&args[0], Some(&Type::I32))?;
+                if !tvk.ty.is_int() {
+                    return Err(SemaError {
+                        message: format!("'ui_key_down' expects integer virtual-key code, found '{}'", tvk.ty),
+                        span: args[0].span,
+                    });
+                }
+                return Ok(TypedExpr {
+                    kind: TypedExprKind::Call {
+                        target: CallTarget::Builtin(BuiltinKind::UiKeyDown),
+                        args: vec![tvk],
+                    },
+                    ty: Type::Bool,
+                    arena_origin: None,
+                    span,
+                });
+            }
             _ => {}
         }
+        self.check_call_ctor_or_user(callee, args, span)
+    }
 
+    #[inline(never)]
+    fn check_call_ctor_or_user(
+        &mut self,
+        callee: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Result<TypedExpr, SemaError> {
         // 3. Positional struct constructor: Vec3(1.0, 2.0, 3.0)
         if let Some(sfields) = self.struct_defs.get(callee).cloned() {
             if args.len() != sfields.len() {

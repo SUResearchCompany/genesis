@@ -50,6 +50,7 @@ fn run_cli(args: &[String]) -> Result<ExitCode, String> {
     let mut input_file: Option<PathBuf> = None;
     let mut output_file: Option<PathBuf> = None;
     let mut release = false;
+    let mut parallel = false;
     let mut opt = false;
     let mut prog_args: Vec<String> = Vec::new();
 
@@ -61,6 +62,7 @@ fn run_cli(args: &[String]) -> Result<ExitCode, String> {
                 break;
             }
             "--release" => release = true,
+            "--parallel" | "--omp" => parallel = true,
             "--debug-contracts" => release = false,
             "--opt" => opt = true,
             "-o" | "--output" => {
@@ -140,11 +142,12 @@ fn run_cli(args: &[String]) -> Result<ExitCode, String> {
             let c_code = genesis::compile_file_to_c(&input, release)
                 .map_err(|e| format!("{}: {}", input.display(), e))?;
             let out_exe = output_file.unwrap_or_else(|| default_exe_path(&input));
-            compile_c_to_native(&c_code, &out_exe, release)?;
+            compile_c_to_native(&c_code, &out_exe, release, parallel)?;
             println!(
-                "Built {} ({})",
+                "Built {} ({}{})",
                 out_exe.display(),
-                if release { "release" } else { "debug-contracts" }
+                if release { "release" } else { "debug-contracts" },
+                if parallel { ", parallel-omp" } else { "" }
             );
             Ok(ExitCode::SUCCESS)
         }
@@ -154,7 +157,7 @@ fn run_cli(args: &[String]) -> Result<ExitCode, String> {
             let temp_dir = unique_temp_dir("genesis_run")?;
             let exe_name = if cfg!(windows) { "prog.exe" } else { "prog" };
             let out_exe = temp_dir.join(exe_name);
-            let build_res = compile_c_to_native(&c_code, &out_exe, release);
+            let build_res = compile_c_to_native(&c_code, &out_exe, release, parallel);
             if let Err(e) = build_res {
                 let _ = fs::remove_dir_all(&temp_dir);
                 return Err(e);
@@ -198,7 +201,12 @@ fn unique_temp_dir(prefix: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-pub fn compile_c_to_native(c_code: &str, out_exe: &Path, release: bool) -> Result<(), String> {
+pub fn compile_c_to_native(
+    c_code: &str,
+    out_exe: &Path,
+    release: bool,
+    parallel: bool,
+) -> Result<(), String> {
     let temp_dir = unique_temp_dir("genesis_cc")?;
     let c_path = temp_dir.join("module.c");
     fs::write(&c_path, c_code)
@@ -211,9 +219,9 @@ pub fn compile_c_to_native(c_code: &str, out_exe: &Path, release: bool) -> Resul
     }
 
     let res = if cfg!(windows) {
-        compile_windows(&c_path, out_exe, &temp_dir, release)
+        compile_windows(&c_path, out_exe, &temp_dir, release, parallel)
     } else {
-        compile_unix(&c_path, out_exe, release)
+        compile_unix(&c_path, out_exe, release, parallel)
     };
 
     let _ = fs::remove_dir_all(&temp_dir);
@@ -225,6 +233,7 @@ fn compile_windows(
     out_exe: &Path,
     temp_dir: &Path,
     release: bool,
+    parallel: bool,
 ) -> Result<(), String> {
     let obj_path = temp_dir.join("module.obj");
 
@@ -237,6 +246,9 @@ fn compile_windows(
         } else {
             cmd.arg("/Od");
         }
+        if parallel {
+            cmd.arg("/openmp").arg("/DGEN_PARALLEL_KERNELS");
+        }
         cmd.arg(c_path)
             .arg(format!("/Fo:{}", obj_path.display()))
             .arg(format!("/Fe:{}", out_exe.display()));
@@ -245,10 +257,11 @@ fn compile_windows(
 
     // 2. Discover Visual Studio vcvars64.bat (invoke via temp .bat to avoid cmd.exe quote escaping quirks)
     if let Some(vcvars) = find_vcvars64() {
-        let opt_flags = if release {
-            "/O2 /arch:AVX2 /DGEN_RELEASE"
-        } else {
-            "/Od"
+        let opt_flags = match (release, parallel) {
+            (true, true) => "/O2 /arch:AVX2 /DGEN_RELEASE /openmp /DGEN_PARALLEL_KERNELS",
+            (true, false) => "/O2 /arch:AVX2 /DGEN_RELEASE",
+            (false, true) => "/Od /openmp /DGEN_PARALLEL_KERNELS",
+            (false, false) => "/Od",
         };
         let bat_path = temp_dir.join("gen_build.bat");
         let bat_contents = format!(
@@ -268,24 +281,29 @@ fn compile_windows(
 
     // 3. Fallback to clang or gcc on Windows
     if command_exists("clang") {
-        return compile_with_gnu_cc("clang", c_path, out_exe, release);
+        return compile_with_gnu_cc("clang", c_path, out_exe, release, parallel);
     }
     if command_exists("gcc") {
-        return compile_with_gnu_cc("gcc", c_path, out_exe, release);
+        return compile_with_gnu_cc("gcc", c_path, out_exe, release, parallel);
     }
 
     Err("no C17 compiler found (checked MSVC cl.exe / vcvars64.bat, clang, gcc)".to_string())
 }
 
-fn compile_unix(c_path: &Path, out_exe: &Path, release: bool) -> Result<(), String> {
+fn compile_unix(
+    c_path: &Path,
+    out_exe: &Path,
+    release: bool,
+    parallel: bool,
+) -> Result<(), String> {
     if command_exists("clang") {
-        return compile_with_gnu_cc("clang", c_path, out_exe, release);
+        return compile_with_gnu_cc("clang", c_path, out_exe, release, parallel);
     }
     if command_exists("gcc") {
-        return compile_with_gnu_cc("gcc", c_path, out_exe, release);
+        return compile_with_gnu_cc("gcc", c_path, out_exe, release, parallel);
     }
     if command_exists("cc") {
-        return compile_with_gnu_cc("cc", c_path, out_exe, release);
+        return compile_with_gnu_cc("cc", c_path, out_exe, release, parallel);
     }
     Err("no C17 compiler found (checked clang, gcc, cc)".to_string())
 }
@@ -295,6 +313,7 @@ fn compile_with_gnu_cc(
     c_path: &Path,
     out_exe: &Path,
     release: bool,
+    parallel: bool,
 ) -> Result<(), String> {
     let mut cmd = Command::new(cc);
     cmd.arg("-std=c17").arg("-Wall").arg("-Wextra");
@@ -302,6 +321,9 @@ fn compile_with_gnu_cc(
         cmd.arg("-O3").arg("-march=native").arg("-DGEN_RELEASE");
     } else {
         cmd.arg("-O0").arg("-g");
+    }
+    if parallel {
+        cmd.arg("-fopenmp").arg("-DGEN_PARALLEL_KERNELS");
     }
     cmd.arg(c_path).arg("-o").arg(out_exe);
     if !cfg!(windows) {

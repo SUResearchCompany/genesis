@@ -272,10 +272,13 @@ typedef struct GenUiContext {
     int32_t key_head;
     int32_t key_tail;
     double last_layout_us;
-    /* Offscreen DIB / framebuffer + reusable blur scratch */
+    /* Offscreen DIB / framebuffer + reusable blur scratch + zero-copy SoA canvas blit */
     int32_t fb_w;
     int32_t fb_h;
     uint32_t* fb_pixels;
+    const uint32_t* blit_src;
+    int32_t blit_w;
+    int32_t blit_h;
     uint32_t* blur_tmp_a;
     uint32_t* blur_tmp_b;
     size_t blur_cap;
@@ -594,6 +597,9 @@ static void gen_ui_begin_frame(float w, float h) {
     _gen_ui.stack_top = 0;
     _gen_ui.text_len = 0;
     _gen_ui.has_z_layers = false;
+    _gen_ui.blit_src = NULL;
+    _gen_ui.blit_w = 0;
+    _gen_ui.blit_h = 0;
     _gen_ui.frame_w = w;
     _gen_ui.frame_h = h;
     if (!_gen_ui.mouse_down) _gen_ui.active_slider_hash = 0u;
@@ -735,6 +741,24 @@ static float gen_ui_mouse_y(void) { return _gen_ui.mouse_y; }
 static bool gen_ui_mouse_down(void) { return _gen_ui.mouse_down; }
 static bool gen_ui_is_hovered(const char* id) {
     return gen_ui_hit_test(gen_ui_hash_str(id), _gen_ui.mouse_x, _gen_ui.mouse_y);
+}
+
+static void gen_ui_canvas_blit(const uint32_t* pixels, int32_t sw, int32_t sh) {
+    gen_ui_ensure_init();
+    _gen_ui.blit_src = pixels;
+    _gen_ui.blit_w = sw;
+    _gen_ui.blit_h = sh;
+}
+
+static bool gen_ui_key_down(int32_t vk) {
+#ifdef _WIN32
+    if (!_gen_ui.win_open || !_gen_ui.hwnd) return false;
+    if (GetForegroundWindow() != _gen_ui.hwnd) return false;
+    return (GetAsyncKeyState((int)vk) & 0x8000) != 0;
+#else
+    (void)vk;
+    return false;
+#endif
 }
 
 /* Compute intrinsic height of a container after child widths are resolved (Pass 2b reflow) */
@@ -2734,7 +2758,31 @@ static void gen_ui_render_to_fb(void) {
     gen_ui_ensure_fb(w, h);
     uint32_t* px = _gen_ui.fb_pixels;
     size_t total = (size_t)w * (size_t)h;
-    for (size_t i = 0; i < total; ++i) px[i] = 0xFF0A0D14u;
+    if (_gen_ui.blit_src && _gen_ui.blit_w > 0 && _gen_ui.blit_h > 0) {
+        if (_gen_ui.blit_w == w && _gen_ui.blit_h == h) {
+            memcpy(px, _gen_ui.blit_src, total * sizeof(uint32_t));
+        } else {
+            int32_t sw = _gen_ui.blit_w;
+            int32_t sh = _gen_ui.blit_h;
+            uint32_t step_x = (uint32_t)(((uint64_t)sw << 16u) / (uint64_t)(w > 0 ? w : 1));
+            uint32_t step_y = (uint32_t)(((uint64_t)sh << 16u) / (uint64_t)(h > 0 ? h : 1));
+            for (int32_t dy = 0; dy < h; ++dy) {
+                int32_t sy = (int32_t)(((uint64_t)dy * (uint64_t)step_y) >> 16u);
+                if (sy >= sh) sy = sh - 1;
+                const uint32_t* srow = _gen_ui.blit_src + (size_t)sy * (size_t)sw;
+                uint32_t* drow = px + (size_t)dy * (size_t)w;
+                uint32_t acc_x = 0u;
+                for (int32_t dx = 0; dx < w; ++dx) {
+                    int32_t sx = (int32_t)(acc_x >> 16u);
+                    if (sx >= sw) sx = sw - 1;
+                    drow[dx] = srow[sx];
+                    acc_x += step_x;
+                }
+            }
+        }
+    } else {
+        for (size_t i = 0; i < total; ++i) px[i] = 0xFF0A0D14u;
+    }
 
     int32_t n = _gen_ui.draw_count;
     for (int32_t i = 0; i < n; ++i) _gen_ui.draw_order[i] = i;

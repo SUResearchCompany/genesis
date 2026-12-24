@@ -1012,6 +1012,8 @@ fn expr_uses_host_only(e: &TypedExpr) -> bool {
                             | BuiltinKind::StrConcat
                             | BuiltinKind::StrEq
                             | BuiltinKind::StrSlice
+                            | BuiltinKind::StrFromInt
+                            | BuiltinKind::StrFromFloat
                             | BuiltinKind::BytesToStr
                             | BuiltinKind::StrToBytes
                             | BuiltinKind::FileReadBytes
@@ -1057,6 +1059,8 @@ fn expr_uses_host_only(e: &TypedExpr) -> bool {
                             | BuiltinKind::UiMouseY
                             | BuiltinKind::UiMouseDown
                             | BuiltinKind::UiIsHovered
+                            | BuiltinKind::UiCanvasBlit
+                            | BuiltinKind::UiKeyDown
                     )
                 )
                 || args.iter().any(expr_uses_host_only)

@@ -2454,6 +2454,96 @@ fn test_v05_e2e_std_ui_components_and_parity_showcase_bmp() {
     assert_eq!(bytes.len(), 3_888_054, "expected exact 1440x900 24-bit BMP size");
 }
 
+#[test]
+fn test_v05_e2e_canvas_blit_key_down_str_fmt_and_parallel_omp() {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let tmp_bmp = std::env::temp_dir().join(format!(
+        "genesis_v05_blit_{}_{}.bmp",
+        std::process::id(),
+        id
+    ));
+    let tmp_src = std::env::temp_dir().join(format!(
+        "genesis_v05_blit_{}_{}.gen",
+        std::process::id(),
+        id
+    ));
+    let tmp_path_escaped = tmp_bmp.to_str().unwrap().replace('\\', "\\\\");
+    let src = format!(
+        r#"
+soa FrameBuf
+  px: u32
+end
+
+style GlassHud
+  position: absolute
+  left: 20
+  top: 20
+  width: 120
+  height: 40
+  bg: #FFFFFFA0
+  backdrop_blur: 6
+  radius: 10
+  z_index: 10
+end
+
+kernel fill_grad(fb: mut FrameBuf, w: i32, h: i32)
+  for y in 0..h do
+    for x in 0..w do
+      let idx = y * w + x
+      let r: u32 = ((x * 255) / w) as u32
+      let b: u32 = ((y * 255) / h) as u32
+      fb.px[idx] = 0xFF000000 | (r << 16) | (0x40 << 8) | b
+    end
+  end
+end
+
+fn main()
+  assert str_from_int(42) == "42"
+  assert str_from_float(3.14159, 2) == "3.14"
+  assert not ui_key_down(87)
+
+  arena a
+    let fb = FrameBuf.alloc(a, 160 * 100)
+    fill_grad(fb, 160, 100)
+    ui_begin_frame(160.0, 100.0)
+    ui_canvas_blit(fb.px, 160, 100)
+    ui_panel(GlassHud) do
+      ui_text(str_from_float(60.5, 1), GlassHud)
+    end
+    ui_end_frame()
+    let ok = ui_render_bmp("{path}")
+    assert ok
+  end
+  println("V05_BLIT_OMP_OK")
+end
+"#,
+        path = tmp_path_escaped
+    );
+    fs::write(&tmp_src, &src).expect("write temp gen");
+    let out = Command::new(genesis_bin())
+        .args(["run", tmp_src.to_str().unwrap(), "--release", "--parallel"])
+        .output()
+        .expect("run --release --parallel");
+    let _ = fs::remove_file(&tmp_src);
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("V05_BLIT_OMP_OK"), "stdout: {}", stdout);
+    let bytes = fs::read(&tmp_bmp).expect("read blit bmp");
+    let _ = fs::remove_file(&tmp_bmp);
+    assert_eq!(&bytes[0..2], b"BM");
+    assert_eq!(bytes.len(), 160 * 100 * 3 + 54);
+    // Check bottom-right pixel (155, 95) has high R and high B from fill_grad kernel!
+    let stride = (160 * 3 + 3) & !3;
+    let off = 54 + (100 - 1 - 95) * stride + 155 * 3;
+    let b = bytes[off];
+    let r = bytes[off + 2];
+    assert!(r > 230 && b > 230, "expected gradient blit pixel, got R={} B={}", r, b);
+}
+
 
 
 

@@ -1069,6 +1069,36 @@ static GenStr* gen_str_slice(GenStr* s, int32_t lo, int32_t hi) {
     return out;
 }
 
+static GenStr* gen_str_from_int(int64_t v) {
+    char tmp[48];
+    int n = snprintf(tmp, sizeof(tmp), "%lld", (long long)v);
+    if (n < 0) n = 0;
+    uint32_t bytes = (uint32_t)(sizeof(GenStr) + (size_t)n + 1u);
+    GenStr* out = (GenStr*)gen_gc_alloc(bytes, GEN_GC_TYPE_STR);
+    out->len = (int32_t)n;
+    char* buf = (char*)(out + 1);
+    if (n > 0) memcpy(buf, tmp, (size_t)n);
+    buf[n] = '\0';
+    out->data = buf;
+    return out;
+}
+
+static GenStr* gen_str_from_float(double v, int32_t dec) {
+    if (dec < 0) dec = 0;
+    if (dec > 6) dec = 6;
+    char tmp[64];
+    int n = snprintf(tmp, sizeof(tmp), "%.*f", (int)dec, v);
+    if (n < 0) n = 0;
+    uint32_t bytes = (uint32_t)(sizeof(GenStr) + (size_t)n + 1u);
+    GenStr* out = (GenStr*)gen_gc_alloc(bytes, GEN_GC_TYPE_STR);
+    out->len = (int32_t)n;
+    char* buf = (char*)(out + 1);
+    if (n > 0) memcpy(buf, tmp, (size_t)n);
+    buf[n] = '\0';
+    out->data = buf;
+    return out;
+}
+
 /* ---- GC-Managed Bytes Buffer ---- */
 static GenBytes* gen_bytes_new(int32_t len) {
     if (len < 0) len = 0;
@@ -2092,15 +2122,32 @@ static GenStr* gen_arg_get(int32_t idx) {
                 self.line("{");
                 self.indent += 1;
                 self.line(&format!("const {} {} = {};", ct, end_tmp, end_s));
-                if self.in_kernel {
-                    self.line("#if defined(_MSC_VER)");
+                let omp_par = self.in_kernel
+                    && self.loop_arena_depths.is_empty()
+                    && matches!(var_ty, Type::I32 | Type::I64)
+                    && is_omp_safe_for_body(body);
+                if omp_par {
+                    self.line(&format!("{} {};", ct, vname));
+                    self.line("#if defined(GEN_PARALLEL_KERNELS) && defined(_OPENMP)");
+                    self.line("#pragma omp parallel for schedule(dynamic, 4)");
+                    self.line("#elif defined(_MSC_VER)");
                     self.line("#pragma loop(ivdep)");
                     self.line("#endif");
+                    self.line(&format!(
+                        "for ({} = {}; {} < {}; ++{}) {{",
+                        vname, start_s, vname, end_tmp, vname
+                    ));
+                } else {
+                    if self.in_kernel {
+                        self.line("#if defined(_MSC_VER)");
+                        self.line("#pragma loop(ivdep)");
+                        self.line("#endif");
+                    }
+                    self.line(&format!(
+                        "for ({} {} = {}; {} < {}; ++{}) {{",
+                        ct, vname, start_s, vname, end_tmp, vname
+                    ));
                 }
-                self.line(&format!(
-                    "for ({} {} = {}; {} < {}; ++{}) {{",
-                    ct, vname, start_s, vname, end_tmp, vname
-                ));
                 self.indent += 1;
                 self.push_sroa_scope();
                 self.push_gc_block_scope();
@@ -2767,6 +2814,15 @@ static GenStr* gen_arg_get(int32_t idx) {
                         self.format_expr(&args[1]),
                         self.format_expr(&args[2])
                     ),
+                    BuiltinKind::StrFromInt => format!(
+                        "gen_str_from_int((int64_t)({}))",
+                        self.format_expr(&args[0])
+                    ),
+                    BuiltinKind::StrFromFloat => format!(
+                        "gen_str_from_float((double)({}), (int32_t)({}))",
+                        self.format_expr(&args[0]),
+                        self.format_expr(&args[1])
+                    ),
                     BuiltinKind::BytesNew => {
                         format!("gen_bytes_new((int32_t)({}))", self.format_expr(&args[0]))
                     }
@@ -2910,6 +2966,16 @@ static GenStr* gen_arg_get(int32_t idx) {
                     BuiltinKind::UiIsHovered => {
                         format!("gen_ui_is_hovered({})", self.format_cstr(&args[0]))
                     }
+                    BuiltinKind::UiCanvasBlit => format!(
+                        "gen_ui_canvas_blit({}, (int32_t)({}), (int32_t)({}))",
+                        self.format_expr(&args[0]),
+                        self.format_expr(&args[1]),
+                        self.format_expr(&args[2])
+                    ),
+                    BuiltinKind::UiKeyDown => format!(
+                        "gen_ui_key_down((int32_t)({}))",
+                        self.format_expr(&args[0])
+                    ),
                     BuiltinKind::Print
                     | BuiltinKind::Println
                     | BuiltinKind::BytesPush
@@ -3192,4 +3258,75 @@ fn collect_addr_expr(
         }
         _ => {}
     }
+}
+
+fn is_omp_safe_for_body(stmts: &[TypedStmt]) -> bool {
+    let mut local_vars: HashSet<String> = HashSet::new();
+    is_omp_safe_stmts(stmts, &mut local_vars)
+}
+
+fn is_omp_safe_stmts(stmts: &[TypedStmt], locals: &mut HashSet<String>) -> bool {
+    for s in stmts {
+        match &s.kind {
+            TypedStmtKind::Return { .. } | TypedStmtKind::Break => return false,
+            TypedStmtKind::Let { name, .. } => {
+                locals.insert(name.clone());
+            }
+            TypedStmtKind::Assign { target, .. } => match target {
+                TypedAssignTarget::Var { name, .. } => {
+                    if !locals.contains(name) {
+                        return false;
+                    }
+                }
+                TypedAssignTarget::Field { base, .. } => {
+                    if !locals.contains(base) {
+                        return false;
+                    }
+                }
+                TypedAssignTarget::SoaIndex { .. } => {}
+                TypedAssignTarget::RefField { .. } | TypedAssignTarget::Index { .. } => {
+                    return false;
+                }
+            },
+            TypedStmtKind::If {
+                then_body,
+                elsif_branches,
+                else_body,
+                ..
+            } => {
+                let mut l1 = locals.clone();
+                if !is_omp_safe_stmts(then_body, &mut l1) {
+                    return false;
+                }
+                for (_, eb) in elsif_branches {
+                    let mut le = locals.clone();
+                    if !is_omp_safe_stmts(eb, &mut le) {
+                        return false;
+                    }
+                }
+                if let Some(eb) = else_body {
+                    let mut le = locals.clone();
+                    if !is_omp_safe_stmts(eb, &mut le) {
+                        return false;
+                    }
+                }
+            }
+            TypedStmtKind::While { body, .. } => {
+                let mut lw = locals.clone();
+                if !is_omp_safe_stmts(body, &mut lw) {
+                    return false;
+                }
+            }
+            TypedStmtKind::For { var, body, .. } | TypedStmtKind::Settle { var, body, .. } => {
+                let mut lf = locals.clone();
+                lf.insert(var.clone());
+                if !is_omp_safe_stmts(body, &mut lf) {
+                    return false;
+                }
+            }
+            TypedStmtKind::Arena { .. } | TypedStmtKind::UiPanel { .. } => return false,
+            _ => {}
+        }
+    }
+    true
 }

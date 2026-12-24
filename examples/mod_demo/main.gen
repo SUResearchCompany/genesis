@@ -1,0 +1,19 @@
+# Multi-file Genesis v0.3 module demo (import deduplication + u8 bit ops + Bytes + CLI args)
+import "bitpack.gen"
+import "bitpack.gen"
+
+fn main()
+  let packed = pack_nibbles(0x0A, 0x05)
+  assert packed == 0x5A
+  assert unpack_lo(packed) == 0x0A
+  assert unpack_hi(packed) == 0x05
+
+  var buf = Bytes.new(0)
+  buf.push(0x47) # 'G'
+  buf.push(0x45) # 'E'
+  buf.push(0x4E) # 'N'
+  let tag = bytes_to_str(buf)
+  assert tag == "GEN" and buf.len == 3
+
+  println("MOD_DEMO_OK tag=", tag, " packed=0x5A(", packed, ") argc=", arg_count())
+end

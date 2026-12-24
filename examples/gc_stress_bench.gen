@@ -1,0 +1,99 @@
+# Genesis v0.3 — Sub-Millisecond Generational GC Stress & Cycle-Collection Benchmark
+# Benchmarks 1,000,000 allocations + 250,000 young cyclic rings + a 10,000-node TENURED cyclic ring,
+# dynamic GC strings, and retained list[Node] survival across GC cycles.
+
+ref Node
+  id: i32
+  payload: f32
+  next: Node
+end
+
+fn build_cyclic_ring(n: i32) -> Node
+  requires n >= 2
+  let head = Node(0, 0.0, nil)
+  var prev = head
+  for i in 1..n do
+    let cur = Node(i, (i as f32) * 0.5, nil)
+    prev.next = cur
+    prev = cur
+  end
+  prev.next = head
+  return head
+end
+
+fn main()
+  let n_short: i32 = 1_000_000
+  let n_cycles: i32 = 250_000
+
+  # Phase 1: 1,000,000 short-lived GC object allocations (bump-pointer nursery fast path)
+  let t0 = clock_ms()
+  var id_checksum: i64 = 0
+  for i in 0..n_short do
+    let n = Node(i, (i as f32) * 0.5, nil)
+    id_checksum = id_checksum + (n.id as i64)
+  end
+  let t1 = clock_ms()
+  let alloc_ms = t1 - t0
+  let m_allocs_sec = ((n_short as f64) / 1_000_000.0) / (alloc_ms / 1000.0)
+  let minor_pause_us = gc_last_pause_us()
+  let minor_colls = gc_collections()
+
+  # Phase 2a: 250,000 short-lived cyclic 2-node rings (500,000 cyclic objects)
+  let t2 = clock_ms()
+  for i in 0..n_cycles do
+    let a = Node(i, 1.0, nil)
+    let b = Node(i + 1, 2.0, a)
+    a.next = b
+  end
+  let live_before_collect = gc_live_bytes()
+  gc_collect()
+  let t3 = clock_ms()
+  let live_after_young = gc_live_bytes()
+  assert live_after_young == 0
+
+  # Phase 2b: 10,000-node TENURED cyclic ring -> promote via gc_collect(), drop root, reclaim to 0 B!
+  var tenured_ring: Node = build_cyclic_ring(10_000)
+  gc_collect()
+  let tenured_ring_bytes = gc_live_bytes()
+  assert tenured_ring_bytes >= 320_000
+  assert tenured_ring.id == 0 and tenured_ring.next.id == 1
+
+  # Drop the only root to the 10,000-node tenured cycle -> mark-sweep MUST reclaim 100% to 0 B!
+  tenured_ring = nil
+  gc_collect()
+  let live_after_tenured_cycle = gc_live_bytes()
+  let tenured_sweep_pause_us = gc_last_pause_us()
+  assert live_after_tenured_cycle == 0
+
+  # Phase 3: Retained live graph (list[Node] + dynamic GC strings) surviving gc_collect()
+  var live_list: list[Node] = List.new()
+  for i in 0..1000 do
+    let node = Node(i, (i as f32) * 0.25, nil)
+    live_list.push(node)
+  end
+  let s1 = str_concat("Genesis", " v0.3")
+  let s2 = str_concat(s1, " Generational GC")
+  let sub = str_slice(s2, 0, 12)
+  assert str_eq(sub, "Genesis v0.3") and sub == "Genesis v0.3"
+  assert str_len(s2) == 28
+
+  gc_collect()
+  let retained_bytes = gc_live_bytes()
+  let retained_pause_us = gc_last_pause_us()
+
+  assert live_list.len == 1000
+  assert live_list[0].id == 0 and live_list[999].id == 999
+  assert str_eq(s2, "Genesis v0.3 Generational GC")
+
+  println("=== Genesis v0.3: Generational GC Stress & Cycle Benchmark ===")
+  println("Short-lived allocs:       ", n_short, " nodes in ", alloc_ms, " ms")
+  println("Alloc throughput:         ", m_allocs_sec, " M allocs/sec")
+  println("Minor GC collections:     ", minor_colls, " (last pause: ", minor_pause_us, " us)")
+  println("Young cyclic rings:       ", n_cycles, " rings (", n_cycles * 2, " nodes) in ", t3 - t2, " ms")
+  println("Young live before -> after: ", live_before_collect, " B -> ", live_after_young, " B")
+  println("Tenured 10k-node cycle:   ", tenured_ring_bytes, " B -> ", live_after_tenured_cycle, " B  [100% CYCLES RECLAIMED]")
+  println("Major GC sweep pause:     ", tenured_sweep_pause_us, " us")
+  println("Retained live graph:      ", live_list.len, " nodes + strings (", retained_bytes, " B, pause: ", retained_pause_us, " us)")
+  println("Total GC allocs:          ", gc_total_allocs(), " | checksum=", id_checksum)
+  println("Survived GC string:       ", s2)
+end

@@ -1,0 +1,146 @@
+# Genesis v0.2 — Rigid-Body Spin, Fixed-Point Constraint Settle & Sparse Active-Set Culling
+# Showcases: first-class vec3, unit-clamped ball3, trig-free Cayley rotor3,
+# deterministic pure-rational fast math, settle fixed-point loop, and zero-heap topk_select.
+
+soa RigidBodies
+  px: f32
+  py: f32
+  pz: f32
+  vx: f32
+  vy: f32
+  vz: f32
+  wx: f32
+  wy: f32
+  wz: f32
+  score: f32
+end
+
+soa ActiveSet
+  idx: i32
+end
+
+kernel init_scene(b: mut RigidBodies, n: i32)
+  requires n >= 0 and n <= b.len
+  for i in 0..n do
+    let fi = (i + 1) as f32
+    let raw_pos = vec3(fi * 0.03, ((i % 19) as f32 - 9.0) * 0.2, ((i % 13) as f32 - 6.0) * 0.25)
+    let bounded = ball3_project(raw_pos)
+    let p0 = (bounded as vec3) * 2.5
+    b.px[i] = p0.x
+    b.py[i] = p0.y
+    b.pz[i] = p0.z
+    b.vx[i] = 1.0 + ((i % 7) as f32) * 0.35
+    b.vy[i] = -0.6 + ((i % 5) as f32) * 0.25
+    b.vz[i] = 0.4 + ((i % 11) as f32) * 0.15
+    b.wx[i] = 0.25 + ((i % 3) as f32) * 0.1
+    b.wy[i] = -0.35
+    b.wz[i] = 0.2
+    b.score[i] = 0.0
+  end
+end
+
+kernel step_spin_and_score(b: mut RigidBodies, dt: f32, n: i32)
+  requires dt > 0.0 and n >= 0 and n <= b.len
+  for i in 0..n do
+    let r = rotor3(b.wx[i] * dt, b.wy[i] * dt, b.wz[i] * dt)
+    let v = vec3(b.vx[i], b.vy[i], b.vz[i])
+    let vr = rotate(r, v)
+    let p = vec3(b.px[i], b.py[i], b.pz[i]) + vr * dt
+    b.px[i] = p.x
+    b.py[i] = p.y
+    b.pz[i] = p.z
+    b.vx[i] = vr.x
+    b.vy[i] = vr.y
+    b.vz[i] = vr.z
+    # Priority score via deterministic pure-rational fast math
+    let speed2 = dot(vr, vr)
+    let energy = 0.5 * speed2 + len3(p)
+    b.score[i] = fast_sig(energy - 2.0) * fast_ln(1.0 + energy)
+  end
+end
+
+kernel solve_active_constraints(b: mut RigidBodies, active: ActiveSet, active_n: i32, target_r: f32)
+  requires active_n >= 0 and active_n <= active.len and target_r > 0.0
+  for slot in 0..active_n do
+    let id = active.idx[slot]
+    var pos = vec3(b.px[id], b.py[id], b.pz[id])
+    var err: f32 = 1.0
+    # Fixed-point XPBD radial shell projection using first-class `settle` loop
+    settle iter in 0..12 until err < 0.0005 do
+      let cur_r = len3(pos)
+      let diff = cur_r - target_r
+      err = abs(diff)
+      if cur_r > 0.0001 then
+        let dir = pos * fast_rsqrt(dot(pos, pos))
+        # Damped projection step via fast_tanh
+        let corr = 0.55 * diff * (0.5 + 0.5 * abs(fast_tanh(diff)))
+        pos = pos - dir * corr
+      end
+    end
+    b.px[id] = pos.x
+    b.py[id] = pos.y
+    b.pz[id] = pos.z
+  end
+end
+
+fn main()
+  let n: i32 = 16_384
+  let top_k: i32 = 64
+  let dt: f32 = 0.016
+  let target_radius: f32 = 2.0
+
+  # Verify Cayley rotor3 exact isometry and ball3 clamping invariants
+  let v_test = vec3(1.5, -2.0, 0.75)
+  let r_test = rotor3(0.4, -0.7, 0.3)
+  let v_rot = rotate(r_test, v_test)
+  let iso_err = abs(len3(v_rot) - len3(v_test))
+  assert iso_err < 0.0001
+
+  let clamped = ball3(3.0, 4.0, 0.0)
+  assert len3(clamped) <= 1.0001
+  let projected = ball3_project(vec3(10.0, 20.0, 30.0))
+  assert len3(projected) < 1.0
+
+  # Demonstrate standalone settle loop convergence count
+  var relax_val: f32 = 10.0
+  var relax_err: f32 = 10.0
+  var iters_used: i32 = 0
+  settle iter in 0..32 until relax_err < 0.001 do
+    relax_val = relax_val * 0.45
+    relax_err = abs(relax_val)
+    iters_used = iter + 1
+  end
+
+  arena frame
+    let bodies = RigidBodies.alloc(frame, n)
+    let active = ActiveSet.alloc(frame, top_k)
+
+    let t0 = clock_ms()
+    init_scene(bodies, bodies.len)
+    step_spin_and_score(bodies, dt, bodies.len)
+    let selected = topk_select(bodies.score, bodies.len, top_k, active.idx)
+    solve_active_constraints(bodies, active, selected, target_radius)
+    let t1 = clock_ms()
+
+    assert selected == top_k
+    let top0 = active.idx[0]
+    let top1 = active.idx[1]
+    assert bodies.score[top0] >= bodies.score[top1]
+
+    let p_top0 = vec3(bodies.px[top0], bodies.py[top0], bodies.pz[top0])
+    let final_err0 = abs(len3(p_top0) - target_radius)
+    assert final_err0 < 0.01
+
+    println("=== Genesis v0.2: Rotor3 + Settle + TopK Physics Showcase ===")
+    println("Bodies simulated:    ", bodies.len)
+    println("Active set (top-K):  ", selected)
+    println("Total frame time:    ", t1 - t0, " ms")
+    println("Cayley isometry err: ", iso_err)
+    println("ball3(3,4,0):        ", clamped, " | len=", len3(clamped))
+    println("ball3_project(10..): ", projected, " | len=", len3(projected))
+    println("Settle converged in: ", iters_used, " iters (err=", relax_err, ")")
+    println("Top-0 body idx=", top0, " score=", bodies.score[top0], " shell_err=", final_err0)
+    println("Top-1 body idx=", top1, " score=", bodies.score[top1])
+    println("Fast math check:     sig(0)=", fast_sig(0.0), " tanh(1)=", fast_tanh(1.0), " ln(2)=", fast_ln(2.0), " rsqrt(4)=", fast_rsqrt(4.0))
+  end
+end

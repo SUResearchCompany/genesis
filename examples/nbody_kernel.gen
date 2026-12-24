@@ -1,0 +1,118 @@
+# Genesis v0.1 — 3D Gravitational N-Body Simulation
+# Demonstrates: unified CPU SIMD + GPU CUDA kernel lowering (`genesis emit-cuda`),
+# Structure-of-Arrays (soa), value structs, read-only SoA views, and safety contracts.
+
+struct Vec3
+  x: f32
+  y: f32
+  z: f32
+end
+
+soa Bodies
+  x: f32
+  y: f32
+  z: f32
+  vx: f32
+  vy: f32
+  vz: f32
+  mass: f32
+end
+
+kernel init_bodies(b: mut Bodies, n: i32)
+  requires n >= 0 and n <= b.len
+  for i in 0..n do
+    let fi = (i + 1) as f32
+    b.x[i] = fi * 0.15
+    b.y[i] = ((i % 17) as f32) * 0.25 - 2.0
+    b.z[i] = ((i % 13) as f32) * 0.2 - 1.2
+    b.vx[i] = 0.01 * ((i % 7) as f32 - 3.0)
+    b.vy[i] = -0.01 * ((i % 5) as f32 - 2.0)
+    b.vz[i] = 0.005 * ((i % 3) as f32 - 1.0)
+    b.mass[i] = 1.0 + ((i % 4) as f32) * 0.5
+  end
+end
+
+kernel nbody_gravity(b: mut Bodies, dt: f32, eps: f32, n: i32)
+  requires dt > 0.0 and eps > 0.0 and n >= 0 and n <= b.len
+  let eps2 = eps * eps
+  for i in 0..n do
+    let xi = b.x[i]
+    let yi = b.y[i]
+    let zi = b.z[i]
+    var ax: f32 = 0.0
+    var ay: f32 = 0.0
+    var az: f32 = 0.0
+    for j in 0..n do
+      let dx = b.x[j] - xi
+      let dy = b.y[j] - yi
+      let dz = b.z[j] - zi
+      let dist2 = dx * dx + dy * dy + dz * dz + eps2
+      let inv_dist = 1.0 / sqrtf(dist2)
+      let inv_dist3 = inv_dist * inv_dist * inv_dist
+      let f = b.mass[j] * inv_dist3
+      ax = ax + dx * f
+      ay = ay + dy * f
+      az = az + dz * f
+    end
+    b.vx[i] = b.vx[i] + ax * dt
+    b.vy[i] = b.vy[i] + ay * dt
+    b.vz[i] = b.vz[i] + az * dt
+  end
+end
+
+kernel nbody_integrate(b: mut Bodies, dt: f32, n: i32)
+  requires dt > 0.0 and n >= 0 and n <= b.len
+  for i in 0..n do
+    b.x[i] = b.x[i] + b.vx[i] * dt
+    b.y[i] = b.y[i] + b.vy[i] * dt
+    b.z[i] = b.z[i] + b.vz[i] * dt
+  end
+end
+
+fn kinetic_energy(b: Bodies, n: i32) -> f64
+  requires n >= 0 and n <= b.len
+  ensures result >= 0.0
+  var ke: f64 = 0.0
+  for i in 0..n do
+    let vx = b.vx[i] as f64
+    let vy = b.vy[i] as f64
+    let vz = b.vz[i] as f64
+    let v2 = vx * vx + vy * vy + vz * vz
+    ke = ke + 0.5 * (b.mass[i] as f64) * v2
+  end
+  return ke
+end
+
+fn main()
+  let n: i32 = 1024
+  let steps: i32 = 10
+  let dt: f32 = 0.005
+  let eps: f32 = 0.01
+
+  arena sim
+    let bodies = Bodies.alloc(sim, n)
+    init_bodies(bodies, bodies.len)
+    let ke_before = kinetic_energy(bodies, bodies.len)
+
+    let t0 = clock_ms()
+    for s in 0..steps do
+      nbody_gravity(bodies, dt, eps, bodies.len)
+      nbody_integrate(bodies, dt, bodies.len)
+    end
+    let t1 = clock_ms()
+
+    let ke_after = kinetic_energy(bodies, bodies.len)
+    let elapsed_ms = t1 - t0
+    let interactions = (n as f64) * (n as f64) * (steps as f64)
+    let m_inter_sec = (interactions / 1_000_000.0) / (elapsed_ms / 1000.0)
+    let b0 = Vec3(bodies.x[0], bodies.y[0], bodies.z[0])
+
+    println("=== Genesis v0.1: 3D Gravitational N-Body ===")
+    println("Bodies:            ", bodies.len)
+    println("Steps:             ", steps)
+    println("Elapsed:           ", elapsed_ms, " ms")
+    println("Throughput:        ", m_inter_sec, " M interactions/sec")
+    println("Kinetic Energy:    ", ke_before, " -> ", ke_after)
+    println("Body[0] position:  (", b0.x, ", ", b0.y, ", ", b0.z, ")")
+  end
+end

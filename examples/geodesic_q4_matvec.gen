@@ -1,0 +1,150 @@
+# Genesis v0.3 — Geodesic Q4_0 Quantized MatVec + RMSNorm Prototype Kernel
+# Real 4096 x 4096 block-32 Q4_0 matrix-vector multiply (16.78M weights packed into 10.0 MiB)
+# Zero-GC arena + u8 bitwise nibble unpacking + 4-way ILP inner loop + unified CPU & CUDA codegen!
+
+soa Q4Data
+  q: u8
+end
+
+soa Q4Scales
+  scale: f32
+end
+
+soa VecF32
+  val: f32
+end
+
+kernel init_q4_weights(q: mut Q4Data, n_bytes: i32)
+  requires n_bytes >= 0 and n_bytes <= q.len
+  for i in 0..n_bytes do
+    let mix = i ^ (i >> 11) ^ (i >> 5)
+    let lo = ((mix * 7 + 3) & 0x0F) as u8
+    let hi = (((mix * 11 + 5) & 0x0F) << 4) as u8
+    q.q[i] = lo | hi
+  end
+end
+
+kernel init_q4_scales(sc: mut Q4Scales, n_blocks: i32)
+  requires n_blocks >= 0 and n_blocks <= sc.len
+  for b in 0..n_blocks do
+    sc.scale[b] = 0.0025 + ((b & 0x07) as f32) * 0.0005
+  end
+end
+
+kernel init_activations(x: mut VecF32, w: mut VecF32, n: i32)
+  requires n >= 0 and n <= x.len and n <= w.len
+  for i in 0..n do
+    x.val[i] = ((i % 29) as f32 - 14.0) * 0.05
+    w.val[i] = 0.9 + ((i % 11) as f32) * 0.02
+  end
+end
+
+fn compute_inv_rms(x: VecF32, n: i32, eps: f32) -> f32
+  requires n > 0 and n <= x.len and eps > 0.0
+  var ss: f32 = 0.0
+  for i in 0..n do
+    let v = x.val[i]
+    ss = ss + v * v
+  end
+  let mean_sq = ss / (n as f32)
+  return fast_rsqrt(mean_sq + eps)
+end
+
+kernel rmsnorm_scale(x: VecF32, w: VecF32, out: mut VecF32, inv_rms: f32, n: i32)
+  requires n >= 0 and n <= x.len and n <= w.len and n <= out.len
+  for i in 0..n do
+    out.val[i] = x.val[i] * inv_rms * w.val[i]
+  end
+end
+
+# Block-32 Q4_0 Matrix-Vector Multiply (4-way ILP unrolled inner loop):
+# Each block = 16 packed u8 bytes (32 4-bit signed weights in [-8, +7]) + 1 f32 scale.
+# Low nibble -> x[base + j], High nibble -> x[base + 16 + j] (standard GGUF Q4_0 split layout).
+kernel q4_matvec(q: Q4Data, sc: Q4Scales, x: VecF32, out: mut VecF32, rows: i32, blocks_per_row: i32)
+  requires rows >= 0 and rows <= out.len and blocks_per_row > 0
+  for r in 0..rows do
+    var row_acc: f32 = 0.0
+    let row_blk_base = r * blocks_per_row
+    for blk in 0..blocks_per_row do
+      let b_idx = row_blk_base + blk
+      let scale = sc.scale[b_idx]
+      let q_base = b_idx * 16
+      let x_base = blk * 32
+      var a0: f32 = 0.0
+      var a1: f32 = 0.0
+      var a2: f32 = 0.0
+      var a3: f32 = 0.0
+      for g in 0..4 do
+        let j = g * 4
+        let p0 = q.q[q_base + j]
+        let p1 = q.q[q_base + j + 1]
+        let p2 = q.q[q_base + j + 2]
+        let p3 = q.q[q_base + j + 3]
+
+        a0 = a0 + (((p0 & 0x0F) as i32 - 8) as f32) * x.val[x_base + j] + ((((p0 >> 4) & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 16]
+        a1 = a1 + (((p1 & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 1] + ((((p1 >> 4) & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 17]
+        a2 = a2 + (((p2 & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 2] + ((((p2 >> 4) & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 18]
+        a3 = a3 + (((p3 & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 3] + ((((p3 >> 4) & 0x0F) as i32 - 8) as f32) * x.val[x_base + j + 19]
+      end
+      row_acc = row_acc + ((a0 + a1) + (a2 + a3)) * scale
+    end
+    out.val[r] = row_acc
+  end
+end
+
+fn main()
+  let rows: i32 = 4096
+  let cols: i32 = 4096
+  let blocks_per_row: i32 = cols / 32
+  let total_blocks: i32 = rows * blocks_per_row
+  let total_q_bytes: i32 = total_blocks * 16
+  let passes: i32 = 10
+
+  arena weights
+    let q = Q4Data.alloc(weights, total_q_bytes)
+    let sc = Q4Scales.alloc(weights, total_blocks)
+    let x = VecF32.alloc(weights, cols)
+    let norm_w = VecF32.alloc(weights, cols)
+    let x_norm = VecF32.alloc(weights, cols)
+    let out = VecF32.alloc(weights, rows)
+
+    init_q4_weights(q, q.len)
+    init_q4_scales(sc, sc.len)
+    init_activations(x, norm_w, cols)
+
+    # Warmup pass (RMSNorm + Q4_0 4096x4096 MatVec)
+    let inv_rms0 = compute_inv_rms(x, cols, 0.00001)
+    rmsnorm_scale(x, norm_w, x_norm, inv_rms0, cols)
+    q4_matvec(q, sc, x_norm, out, rows, blocks_per_row)
+
+    # Timed passes
+    let t0 = clock_ms()
+    for p in 0..passes do
+      let inv_rms = compute_inv_rms(x, cols, 0.00001)
+      rmsnorm_scale(x, norm_w, x_norm, inv_rms, cols)
+      q4_matvec(q, sc, x_norm, out, rows, blocks_per_row)
+    end
+    let t1 = clock_ms()
+
+    let total_ms = t1 - t0
+    let ms_per_matvec = total_ms / (passes as f64)
+    # 8,388,608 q-bytes + 2,097,152 scale-bytes = 10,485,760 bytes = 10.0 MiB per matvec
+    let bytes_per_pass = ((total_q_bytes as f64) + (total_blocks as f64) * 4.0)
+    let eff_gb_s = (bytes_per_pass * (passes as f64) / 1_000_000_000.0) / (total_ms / 1000.0)
+    let gflops = (2.0 * (rows as f64) * (cols as f64) * (passes as f64) / 1_000_000_000.0) / (total_ms / 1000.0)
+
+    var checksum: f64 = 0.0
+    for r in 0..rows do
+      checksum = checksum + (out.val[r] as f64)
+    end
+
+    println("=== Genesis v0.3: Geodesic Q4_0 4096x4096 MatVec + RMSNorm ===")
+    println("Matrix shape:       ", rows, " x ", cols, " (Q4_0 block-32, ", total_blocks, " blocks)")
+    println("Weight footprint:   ", bytes_per_pass / (1024.0 * 1024.0), " MiB (6.4x smaller than FP32)")
+    println("Time per matvec:    ", ms_per_matvec, " ms (", passes, " passes)")
+    println("Effective BW:       ", eff_gb_s, " GB/s")
+    println("Compute throughput: ", gflops, " GFLOP/s")
+    println("Sample out[0..2]:   ", out.val[0], ", ", out.val[1], ", ", out.val[2])
+    println("Output checksum:    ", checksum)
+  end
+end

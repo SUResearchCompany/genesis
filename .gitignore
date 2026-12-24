@@ -1,0 +1,20 @@
+# Rust / Cargo build output
+/target/
+
+# Native binaries, MSVC build artifacts & temp files
+*.exe
+*.obj
+*.pdb
+*.lib
+*.exp
+*.ilk
+*.tmp
+*.out
+
+# Generated screenshots & benchmark build outputs
+examples/*.bmp
+benchmarks/vs_cpp_rust/out/
+benchmarks/vs_cpp_rust/*.exe
+benchmarks/vs_cpp_rust/*.c
+benchmarks/vs_cpp_rust/*.cu
+benchmarks/vs_cpp_rust/*.bat

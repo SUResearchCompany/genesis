@@ -1,0 +1,74 @@
+# Genesis v0.1 — 1,000,000-Particle SoA Simulation Benchmark
+# Demonstrates: first-class Structure-of-Arrays (soa), explicit zero-GC arena,
+# requires contracts, and SIMD-vectorized / CUDA-ready kernel functions.
+
+soa Particles
+  px: f32
+  py: f32
+  vx: f32
+  vy: f32
+  life: f32
+end
+
+kernel init_particles(p: mut Particles, n: i32)
+  requires n >= 0 and n <= p.len
+  for i in 0..n do
+    let fi = i as f32
+    p.px[i] = fi * 0.001
+    p.py[i] = fi * 0.002
+    p.vx[i] = 1.5
+    p.vy[i] = -0.75
+    p.life[i] = 100.0
+  end
+end
+
+kernel step_particles(p: mut Particles, dt: f32, n: i32)
+  requires dt > 0.0 and n >= 0 and n <= p.len
+  for i in 0..n do
+    p.px[i] = p.px[i] + p.vx[i] * dt
+    p.py[i] = p.py[i] + p.vy[i] * dt
+    p.life[i] = p.life[i] - dt
+  end
+end
+
+fn checksum_particles(p: Particles, n: i32) -> f64
+  requires n >= 0 and n <= p.len
+  var acc: f64 = 0.0
+  for i in 0..n do
+    acc = acc + (p.px[i] as f64) + (p.py[i] as f64) + (p.life[i] as f64)
+  end
+  return acc
+end
+
+fn main()
+  let count: i32 = 1_000_000
+  let steps: i32 = 100
+  let dt: f32 = 0.016
+
+  arena frame
+    let p = Particles.alloc(frame, count)
+    init_particles(p, p.len)
+
+    # Warmup step
+    step_particles(p, dt, p.len)
+
+    let t0 = clock_ms()
+    for s in 0..steps do
+      step_particles(p, dt, p.len)
+    end
+    let t1 = clock_ms()
+
+    let elapsed_ms = t1 - t0
+    let total_updates = (count as f64) * (steps as f64)
+    let m_particles_per_sec = (total_updates / 1_000_000.0) / (elapsed_ms / 1000.0)
+    let check = checksum_particles(p, 16)
+
+    println("=== Genesis v0.1: 1M Particles SoA Benchmark ===")
+    println("Particles:   ", p.len)
+    println("Steps:       ", steps)
+    println("Elapsed:     ", elapsed_ms, " ms")
+    println("Throughput:  ", m_particles_per_sec, " M particles/sec")
+    println("Sample p[0]: px=", p.px[0], ", py=", p.py[0], ", life=", p.life[0])
+    println("Checksum(16):", check)
+  end
+end

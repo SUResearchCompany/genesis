@@ -1,0 +1,48 @@
+# Genesis v0.1 — Recursive & Iterative Fibonacci Benchmark
+# Demonstrates: clean Lua/Ruby-inspired syntax, requires/ensures/invariant
+# safety contracts, assert verification, and native timing via clock_ms().
+
+fn fib_rec(n: i32) -> i64
+  requires n >= 0
+  ensures result >= 0
+  if n <= 1 then
+    return n as i64
+  end
+  return fib_rec(n - 1) + fib_rec(n - 2)
+end
+
+fn fib_iter(n: i32) -> i64
+  requires n >= 0
+  ensures result >= 0
+  if n <= 1 then
+    return n as i64
+  end
+  var a: i64 = 0
+  var b: i64 = 1
+  for i in 2..(n + 1) do
+    invariant a >= 0 and b >= 0
+    let next = a + b
+    a = b
+    b = next
+  end
+  return b
+end
+
+fn main()
+  let n: i32 = 36
+
+  let t0 = clock_ms()
+  let r_rec = fib_rec(n)
+  let t1 = clock_ms()
+
+  let t2 = clock_ms()
+  let r_iter = fib_iter(n)
+  let t3 = clock_ms()
+
+  assert r_rec == r_iter
+
+  println("=== Genesis v0.1: Fibonacci Contracts & Benchmark ===")
+  println("fib_rec(", n, ")  = ", r_rec, "  (", t1 - t0, " ms)")
+  println("fib_iter(", n, ") = ", r_iter, "  (", t3 - t2, " ms)")
+  println("fib_iter(80) = ", fib_iter(80))
+end

@@ -1,0 +1,13 @@
+# Shared utility module demonstrating Genesis v0.3 multi-file imports and u8 bit-packing
+
+fn pack_nibbles(lo: u8, hi: u8) -> u8
+  return (lo & 0x0F) | ((hi & 0x0F) << 4)
+end
+
+fn unpack_lo(packed: u8) -> u8
+  return packed & 0x0F
+end
+
+fn unpack_hi(packed: u8) -> u8
+  return (packed >> 4) & 0x0F
+end

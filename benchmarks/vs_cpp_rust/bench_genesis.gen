@@ -1,0 +1,83 @@
+# Head-to-Head CPU Benchmark: 1,000,000-Particle SoA + 3D Cayley Rotor Update (100 steps)
+# Implementation: Genesis v0.2 (`genesis build --release`)
+
+soa Bodies3D
+  px: f32
+  py: f32
+  pz: f32
+  vx: f32
+  vy: f32
+  vz: f32
+  wx: f32
+  wy: f32
+  wz: f32
+end
+
+kernel init_bodies(b: mut Bodies3D, n: i32)
+  requires n >= 0 and n <= b.len
+  for i in 0..n do
+    let fi = i as f32
+    b.px[i] = fi * 0.001
+    b.py[i] = -fi * 0.0005
+    b.pz[i] = ((i % 97) as f32) * 0.01
+    b.vx[i] = 1.25
+    b.vy[i] = -0.75
+    b.vz[i] = 0.5
+    b.wx[i] = 0.15
+    b.wy[i] = -0.25
+    b.wz[i] = 0.1
+  end
+end
+
+kernel step_bodies(b: mut Bodies3D, dt: f32, n: i32)
+  requires dt > 0.0 and n >= 0 and n <= b.len
+  for i in 0..n do
+    let r = rotor3(b.wx[i] * dt, b.wy[i] * dt, b.wz[i] * dt)
+    let v = vec3(b.vx[i], b.vy[i], b.vz[i])
+    let vr = rotate(r, v)
+    b.vx[i] = vr.x
+    b.vy[i] = vr.y
+    b.vz[i] = vr.z
+    b.px[i] = b.px[i] + vr.x * dt
+    b.py[i] = b.py[i] + vr.y * dt
+    b.pz[i] = b.pz[i] + vr.z * dt
+  end
+end
+
+fn checksum(b: Bodies3D, n: i32) -> f64
+  requires n >= 0 and n <= b.len
+  var acc: f64 = 0.0
+  for i in 0..n do
+    acc = acc + (b.px[i] as f64) + (b.py[i] as f64) + (b.pz[i] as f64) + (b.vx[i] as f64) + (b.vy[i] as f64) + (b.vz[i] as f64)
+  end
+  return acc
+end
+
+fn main()
+  let n: i32 = 1_000_000
+  let steps: i32 = 100
+  let dt: f32 = 0.016
+
+  arena frame
+    let b = Bodies3D.alloc(frame, n)
+    init_bodies(b, b.len)
+
+    # Warmup
+    step_bodies(b, dt, b.len)
+
+    let t0 = clock_ms()
+    for s in 0..steps do
+      step_bodies(b, dt, b.len)
+    end
+    let t1 = clock_ms()
+
+    let elapsed_ms = t1 - t0
+    let mps = ((n as f64) * (steps as f64) / 1_000_000.0) / (elapsed_ms / 1000.0)
+    let cs = checksum(b, b.len)
+
+    println("LANG=Genesis")
+    println("ELAPSED_MS=", elapsed_ms)
+    println("M_PARTICLES_SEC=", mps)
+    println("CHECKSUM=", cs)
+  end
+end

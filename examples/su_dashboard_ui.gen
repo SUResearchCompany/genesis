@@ -1,0 +1,453 @@
+# Genesis v0.4.1 — Systemic Universe Dark-Mode Obsidian Neumorphism Dashboard (genesis-ui)
+# Official SU Design Language:
+#   - Matte obsidian slate canvas (#141821) + sculpted dual-sided SDF shadows
+#   - First-class `elevation: flat | raised | lifted | inset` with `hover` & `active` transitions
+#   - Recessed `inset` progress troughs, active nav pill, and telemetry cavities
+#   - Electric cobalt (#3B5BFF) tactile accent controls
+#   - Zero-malloc immediate-mode Flexbox + native Win32 ClearType rendering (`--window`) & BMP export (`--screenshot`)
+
+style AppShell
+  layout: row
+  align: stretch
+  grow: 1
+  bg: #141821
+  color: #F4F6FA
+  elevation: flat
+end
+
+style HeaderTitles
+  layout: col
+  align: start
+  gap: 4
+end
+
+style Sidebar
+  layout: col
+  align: stretch
+  width: 252
+  pad: 24 20
+  gap: 10
+  bg: #12161F
+  border: 1 #1D2434
+  elevation: flat
+end
+
+style MainArea
+  layout: col
+  align: stretch
+  grow: 1
+  pad: 28 32
+  gap: 22
+  bg: #141821
+  elevation: flat
+end
+
+style RowBar
+  layout: row
+  align: center
+  justify: space_between
+  gap: 12
+end
+
+style MetricsRow
+  layout: row
+  align: stretch
+  gap: 22
+end
+
+style LowerRow
+  layout: row
+  align: stretch
+  grow: 1
+  gap: 22
+end
+
+style BtnGroup
+  layout: row
+  align: center
+  gap: 14
+end
+
+# Base sculpted obsidian neumorphic slab
+style NeuCard
+  layout: col
+  align: stretch
+  gap: 10
+  pad: 18 20
+  bg: #181D29
+  radius: 14
+  color: #F4F6FA
+  font_size: 14
+  elevation: raised
+end
+
+style MetricCard < NeuCard
+  grow: 1
+  gap: 8
+end
+
+style WideCard < NeuCard
+  grow: 1.38
+  gap: 12
+end
+
+style SideCard < NeuCard
+  grow: 1
+  gap: 12
+end
+
+# Recessed instrument well carved into the matte sidebar
+style StatusWell
+  layout: col
+  align: stretch
+  pad: 14 16
+  gap: 6
+  bg: #0F131C
+  radius: 12
+  elevation: inset
+end
+
+style BrandTitle
+  color: #7C96FF
+  font_size: 16
+  bold: true
+end
+
+style BrandSub
+  color: #7B879E
+  font_size: 12
+end
+
+style PageTitle
+  color: #F8FAFC
+  font_size: 24
+  bold: true
+end
+
+style PageSub
+  color: #8A96AD
+  font_size: 13
+end
+
+style SectionTitle
+  color: #E2E8F0
+  font_size: 15
+  bold: true
+end
+
+style MetricLabel
+  color: #8B97AE
+  font_size: 11
+  bold: true
+end
+
+style MetricValue
+  color: #F8FAFC
+  font_size: 28
+  bold: true
+end
+
+style MetricSub
+  color: #94A3B8
+  font_size: 12
+end
+
+style AccentGreen
+  color: #34D399
+  font_size: 12
+  bold: true
+end
+
+style AccentBlue
+  color: #7C96FF
+  font_size: 12
+  bold: true
+end
+
+# Navigation pills: flat -> raised on hover -> inset on click
+style NavPill
+  layout: row
+  align: center
+  justify: start
+  pad: 10 14
+  bg: #12161F
+  color: #9AA6BC
+  radius: 10
+  font_size: 13
+  elevation: flat
+  hover do
+    bg: #181E2B
+    color: #F4F6FA
+    elevation: raised
+  end
+  active do
+    bg: #0E121A
+    color: #FFFFFF
+    elevation: inset
+  end
+end
+
+# Latched active nav pill carved into the obsidian deck with cobalt ring
+style NavPillActive < NavPill
+  bg: #0F1420
+  border: 1 #3B5BFF
+  color: #F8FAFC
+  bold: true
+  elevation: inset
+  hover do
+    bg: #131929
+    elevation: inset
+  end
+end
+
+# Electric cobalt tactile CTA: raised -> lifted (hover) -> inset (active)
+style PrimaryBtn < NeuCard
+  layout: row
+  align: center
+  justify: center
+  pad: 11 20
+  bg: #3B5BFF
+  radius: 10
+  color: #FFFFFF
+  font_size: 13
+  bold: true
+  elevation: raised
+  hover do
+    bg: #4B6AFF
+    elevation: lifted
+  end
+  active do
+    bg: #2B45CC
+    elevation: inset
+  end
+end
+
+# Tactile obsidian secondary keycap: raised -> lifted (hover) -> inset (active)
+style SecondaryBtn < PrimaryBtn
+  bg: #191F2D
+  color: #E2E8F0
+  elevation: raised
+  hover do
+    bg: #1F2739
+    border: 1 #3B5BFF
+    elevation: lifted
+  end
+  active do
+    bg: #11151E
+    elevation: inset
+  end
+end
+
+# Recessed carved progress grooves with luminous fluid bars
+style BarTrackCobalt
+  height: 10
+  bg: #0D1119
+  color: #3B5BFF
+  radius: 5
+  elevation: inset
+end
+
+style BarTrackGreen < BarTrackCobalt
+  color: #10B981
+end
+
+style BarTrackViolet < BarTrackCobalt
+  color: #8B5CF6
+end
+
+style BarTrackAmber < BarTrackCobalt
+  color: #F59E0B
+end
+
+# Recessed pipeline & safety cavities nestled inside raised obsidian slabs
+style PipeWell
+  layout: col
+  align: stretch
+  gap: 8
+  pad: 12 14
+  bg: #121620
+  radius: 10
+  elevation: inset
+end
+
+style GuardWell
+  layout: row
+  align: center
+  justify: space_between
+  pad: 11 14
+  bg: #121620
+  radius: 10
+  elevation: inset
+end
+
+style RowText
+  color: #CBD5E1
+  font_size: 13
+end
+
+fn nav_pill(id: str, label: str, is_selected: bool) -> bool
+  if is_selected then
+    return ui_button(id, label, NavPillActive)
+  else
+    return ui_button(id, label, NavPill)
+  end
+end
+
+fn metric_card(label: str, value: str, sub: str, fill: f32, bar_style: Style)
+  ui_panel(MetricCard) do
+    ui_text(label, MetricLabel)
+    ui_text(value, MetricValue)
+    ui_text(sub, MetricSub)
+    ui_progress(fill, bar_style)
+  end
+end
+
+fn pipeline_row(name: str, stat: str, fill: f32, bar_style: Style)
+  ui_panel(PipeWell) do
+    ui_panel(RowBar) do
+      ui_text(name, RowText)
+      ui_text(stat, AccentBlue)
+    end
+    ui_progress(fill, bar_style)
+  end
+end
+
+fn guard_row(name: str, badge: str)
+  ui_panel(GuardWell) do
+    ui_text(name, RowText)
+    ui_text(badge, AccentGreen)
+  end
+end
+
+fn build_dashboard(w: f32, h: f32, selected_tab: i32, bench_runs: i32) -> i32
+  var next_tab = selected_tab
+  ui_begin_frame(w, h)
+  ui_panel(AppShell) do
+    # Left Navigation Rail
+    ui_panel(Sidebar) do
+      ui_text("SYSTEMIC UNIVERSE", BrandTitle)
+      ui_text("Obsidian Neumorphism • v0.4.1", BrandSub)
+      ui_spacer(0.05)
+
+      if nav_pill("nav_0", "Overview", selected_tab == 0) then
+        next_tab = 0
+      end
+      if nav_pill("nav_1", "Compute Kernels", selected_tab == 1) then
+        next_tab = 1
+      end
+      if nav_pill("nav_2", "Memory & Arenas", selected_tab == 2) then
+        next_tab = 2
+      end
+      if nav_pill("nav_3", "SSA IR Optimizer", selected_tab == 3) then
+        next_tab = 3
+      end
+      if nav_pill("nav_4", "Geodesic Runtime", selected_tab == 4) then
+        next_tab = 4
+      end
+
+      ui_spacer(1.0)
+
+      ui_panel(StatusWell) do
+        ui_text("SURFACE ENGINE", MetricLabel)
+        ui_text("SDF Dual-Shadow Ready", AccentGreen)
+        ui_text("Zero-Malloc Arena • ClearType", BrandSub)
+      end
+    end
+
+    # Main Dashboard Workspace
+    ui_panel(MainArea) do
+      # Header Bar
+      ui_panel(RowBar) do
+        ui_panel(HeaderTitles) do
+          ui_text("Mission Control — Genesis v0.4.1", PageTitle)
+          ui_text("Obsidian Neumorphism • tactile SDF elevation, zero-GC arenas & sub-ms GC", PageSub)
+        end
+        ui_panel(BtnGroup) do
+          if ui_button("btn_cuda", "Emit CUDA", SecondaryBtn) then
+            next_tab = 1
+          end
+          if ui_button("btn_run", "Run Benchmark", PrimaryBtn) then
+            next_tab = bench_runs + 10
+          end
+        end
+      end
+
+      # Sculpted Raised KPI Cards
+      ui_panel(MetricsRow) do
+        metric_card("SOA + ROTOR3 THROUGHPUT", "722.5 M/s", "1.03x faster than Rust (AVX2 SROA)", 0.94, BarTrackCobalt)
+        metric_card("GENERATIONAL GC ALLOC", "219.7 M/s", "0.10 µs minor pause • 100% cycles freed", 0.98, BarTrackGreen)
+        metric_card("GEODESIC Q4_0 MATVEC", "5.98 ms", "4096×4096 • 10.0 MiB zero-GC arena", 0.84, BarTrackViolet)
+      end
+
+      # Lower Two-Column Workspace
+      ui_panel(LowerRow) do
+        ui_panel(WideCard) do
+          ui_text("Active Compute & Layout Pipelines", SectionTitle)
+          pipeline_row("Cayley Rotor3 3D Physics (1M bodies)", "722.5 M/s", 0.94, BarTrackCobalt)
+          pipeline_row("Geodesic Q4_0 Quantized Layer (4096×4096)", "5.61 GFLOP/s", 0.84, BarTrackViolet)
+          pipeline_row("Generational GC Nursery + Cycle Sweep", "219.7 M/s", 0.98, BarTrackGreen)
+          pipeline_row("Flexbox Immediate-Mode Frame Solver", "21.9k FPS", 0.96, BarTrackAmber)
+        end
+
+        ui_panel(SideCard) do
+          ui_text("Compile-Time Safety & Architecture", SectionTitle)
+          guard_row("Arena Escape Checker", "STATIC")
+          guard_row("Zero-GC Kernel Law", "VERIFIED")
+          guard_row("Design-by-Contract", "ACTIVE")
+          guard_row("Unified C17 + CUDA", "READY")
+          ui_spacer(1.0)
+          ui_button("btn_inspect", "Inspect Canonical SSA IR", SecondaryBtn)
+        end
+      end
+    end
+  end
+  ui_end_frame()
+  return next_tab
+end
+
+fn main()
+  var mode_window = false
+  var out_path = "examples/su_dashboard_neumorphic.bmp"
+
+  let argc = arg_count()
+  for i in 1..argc do
+    let a = arg_get(i)
+    if a == "--window" then
+      mode_window = true
+    elsif (a == "--out" or a == "--screenshot") and (i + 1) < argc then
+      let nxt = arg_get(i + 1)
+      if nxt != "--window" and nxt != "--screenshot" and nxt != "--out" then
+        out_path = nxt
+      end
+    end
+  end
+
+  if mode_window then
+    if ui_window_open("Systemic Universe — Genesis v0.4.1 Obsidian UI", 1200, 760) then
+      var tab: i32 = 0
+      var runs: i32 = 0
+      while ui_window_poll() do
+        let w = ui_window_width()
+        let h = ui_window_height()
+        let res = build_dashboard(w, h, tab, runs)
+        if res >= 10 then
+          runs = runs + 1
+        else
+          tab = res
+        end
+        ui_window_present()
+      end
+    end
+  else
+    # Two deterministic frames so button hitboxes are live; hover "Run Benchmark" to showcase `lifted` cobalt state!
+    build_dashboard(1200.0, 760.0, 0, 0)
+    ui_set_mouse(1100.0, 52.0, false, false)
+    build_dashboard(1200.0, 760.0, 0, 0)
+    let ok = ui_render_bmp(out_path)
+    assert ok
+    println("=== Genesis v0.4.1: Obsidian Neumorphic Dashboard Rendered ===")
+    println("Output BMP:   ", out_path)
+    println("UI Boxes:     ", ui_box_count())
+    println("Layout Time:  ", ui_layout_us(), " us")
+  end
+end

@@ -1,0 +1,16 @@
+[package]
+name = "genesis"
+version = "0.4.1"
+edition = "2021"
+description = "Genesis v0.4.1 — High-performance systems, AI runtime, game-dev, and native UI language with first-class CSS-like style blocks, dark-mode obsidian neumorphism, zero-malloc immediate-mode Flexbox UI, SoA, explicit zero-GC arenas, optional sub-ms generational GC, 3D Cayley rotors, canonical SSA IR, and unified C17 + CUDA codegen."
+license = "MIT"
+
+[lib]
+name = "genesis"
+path = "src/lib.rs"
+
+[[bin]]
+name = "genesis"
+path = "src/main.rs"
+
+[dependencies]
